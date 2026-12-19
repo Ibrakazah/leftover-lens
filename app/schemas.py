@@ -59,3 +59,7 @@ class HealthResponse(BaseModel):
     fast_model: str
     mock: bool
     tasks: list[str]
+    keep_photos: bool = Field(default=False, description="Live-menu tray photos are stored after the estimate.")
+    model_host: str | None = Field(
+        default=None, description="Where tray photos are sent for the estimate (the model API host); None in mock mode."
+    )

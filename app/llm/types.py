@@ -95,6 +95,8 @@ class UsageTotals(BaseModel):
     def add(self, meta: CallMeta) -> None:
         self.calls += 1
         self.by_source[meta.source] = self.by_source.get(meta.source, 0) + 1
+        if meta.source == "fallback" and meta.cost_usd is not None:  # unusable answers that were still billed
+            self.cost_usd += meta.cost_usd
         if meta.source != "llm":
             return
         self.input_tokens += meta.input_tokens + meta.cache_read_tokens + meta.cache_write_tokens

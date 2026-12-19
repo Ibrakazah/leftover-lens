@@ -112,3 +112,13 @@ def test_an_error_object_without_usage_reports_no_cost() -> None:
     with pytest.raises(LLMTransientError) as info:
         asyncio.run(_provider({"error": {"code": 502, "message": "upstream overloaded"}}).complete(_request()))
     assert info.value.cost_usd is None
+
+
+def test_a_fallback_after_billed_unusable_answers_keeps_their_cost(tmp_path: Path) -> None:
+    provider = ScriptedProvider("nope", "nope", "nope", cost=0.004)
+    client = make_client(tmp_path, provider)
+    result = asyncio.run(client.structured("s", "u", Answer, fallback=lambda: Answer(score=0), degrade_on_error=True))
+    assert result.meta.source == "fallback"
+    assert result.meta.attempts == 3
+    assert result.meta.cost_usd == pytest.approx(0.012)
+    assert client.usage.cost_usd == pytest.approx(0.012)  # the process total counts the billed failure too

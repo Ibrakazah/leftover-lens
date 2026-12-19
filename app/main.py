@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Body, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import BodySizeLimit
 from app.api import router as lens_router
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.llm import LLMError, UsageTotals, get_llm
 from app.schemas import (
     MAX_BATCH_ITEMS,
@@ -63,15 +64,25 @@ async def llm_error_handler(_: Request, exc: LLMError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": f"{type(exc).__name__}: {exc}"})
 
 
+def _model_host(current: Settings) -> str:
+    """The host tray photos go to, for the footer's privacy line."""
+    if current.llm_provider == "anthropic":
+        return "api.anthropic.com"
+    return urlsplit(current.openai_compat_base_url).hostname or current.openai_compat_base_url
+
+
 @app.get("/health", tags=["service"])
 async def health() -> HealthResponse:
     current = get_settings()
+    mock = get_llm().mock
     return HealthResponse(
         provider=current.llm_provider,
         model=current.llm_model,
         fast_model=current.llm_fast_model,
-        mock=get_llm().mock,
+        mock=mock,
         tasks=[t.name for t in all_tasks()],
+        keep_photos=current.keep_photos,
+        model_host=None if mock else _model_host(current),
     )
 
 

@@ -64,7 +64,21 @@ class Settings(BaseSettings):
     spend_cap_usd: float = Field(default=15.0, ge=0, description="Stop for all live eval runs together.")
     scans_dir: Path = Field(default=Path("data"), description="Live menu and scans; /tmp on Vercel.")
     keep_photos: bool = Field(default=False, description="Store tray photos after estimation.")
-    cost_per_kg_usd: float = Field(default=3.0, gt=0, description="Assumed food cost (FLIC has no prices).")
+    cost_per_kg_usd: float = Field(
+        default=3.0, gt=0, description="Assumed food cost when the menu has no cost per portion (FLIC has none)."
+    )
+    live_scans_per_day: int = Field(
+        default=40,
+        ge=0,
+        description="Model-backed scans per UTC day and process (then 429: try a sample); 0 = no limit. Keep it "
+        "below the provider's daily quota.",
+    )
+    scan_deadline_s: float = Field(
+        default=45.0,
+        gt=0,
+        description="Time limit of the model call of one scan, retries included; then the course priors are "
+        "shown. Below the host's function limit (60 s on Vercel).",
+    )
 
     @property
     def api_key(self) -> str | None:

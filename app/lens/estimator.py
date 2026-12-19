@@ -25,6 +25,8 @@ from app.llm import CallMeta, get_llm, structured
 PRIORS_PATH: Final = Path(__file__).resolve().parents[1] / "data" / "priors.json"
 _DEFAULT_PRIORS: Final[dict[str, float]] = {"first": 5.0, "second": 10.0, "side": 15.0, "bread": 0.0, "other": 10.0}
 
+EFFORT: Final = "low"
+"""Reasoning effort of every estimator call."""
 MAX_TOKENS: Final = 4000
 """Output cap including reasoning tokens (effort "low")."""
 MAX_PERCENT: Final = 150.0
@@ -84,6 +86,7 @@ async def estimate_tray(
     use_cache: bool = True,
     degrade_on_error: bool | None = None,
     model: str | None = None,
+    deadline_s: float | None = None,
 ) -> ScanResult:
     """Estimate leftovers of every dish of `menu` on the tray photographed after the meal (`image`).
 
@@ -96,6 +99,8 @@ async def estimate_tray(
         degrade_on_error: On LLM failure return course priors marked source="fallback" instead of
             raising. Defaults to LLM_DEGRADE_ON_ERROR. The eval harness passes False.
         model: Override LLM_MODEL (tournament).
+        deadline_s: Time limit for the model call, retries included (the scan route's SCAN_DEADLINE_S): when
+            it passes, the call fails like a timeout and degrades to the course priors (or raises).
 
     Raises:
         ValueError: missing image for the mode, an unreadable image (`images.ImageError`) or a menu
@@ -123,11 +128,12 @@ async def estimate_tray(
         TrayEstimate,
         model=model,
         fallback=lambda: prior_estimate(menu),
-        effort="low",
+        effort=EFFORT,
         max_tokens=MAX_TOKENS,
         use_cache=use_cache,
         degrade_on_error=degrade_on_error,
         images=images,
+        deadline_s=deadline_s,
     )
     return postprocess(result.output, result.meta, menu, mode)
 

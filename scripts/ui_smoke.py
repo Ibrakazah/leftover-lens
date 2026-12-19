@@ -2,8 +2,9 @@
 
 Starts nothing itself: run `LLM_MOCK=1 .venv/bin/python -m uvicorn app.main:app --port 8000` first.
 Fails (exit 1) on any console error, page error or 4xx/5xx response, and when a screen misses a key element
-(tray card, placeholder banner, a hidden before-photo field in reference mode). The only tolerated misses are
-sample thumbnails under /static/samples/, which are optional images with a text placeholder.
+(tray card, placeholder banner, a hidden before-photo field in reference mode, an accuracy section for a part
+of the report that has data, "NaN" on the accuracy page). The only tolerated misses are sample thumbnails
+under /static/samples/, which are optional images with a text placeholder.
 """
 
 from __future__ import annotations
@@ -20,6 +21,16 @@ TRAY = ROOT / "tests" / "fixtures" / "tray.jpg"
 SCREENS_DIR = ROOT / "docs" / "screens"
 WIDTHS = (390, 1440)
 OPTIONAL_PREFIX = "/static/samples/"
+# Part of the accuracy report -> what the accuracy screen must show when that part has data.
+ACCURACY_SECTIONS = {
+    "modes": "#accuracy-courses table",
+    "points": "#accuracy-scatter svg circle",
+    "published": "#accuracy-published table",
+    "dishday": "#accuracy-dishday table",
+    "sampling": "#accuracy-sampling table",
+    "tournament": "#accuracy-tournament table",
+    "own_plates": "#accuracy-own-plates table",
+}
 
 
 def run() -> int:
@@ -48,7 +59,8 @@ def run() -> int:
             page.on("console", on_console)
             page.on("pageerror", lambda exc: problems.append(f"page error: {exc}"))
             page.on("response", on_response)
-            is_placeholder = bool(page.request.get(f"{BASE_URL}/api/accuracy").json().get("is_placeholder"))
+            report = page.request.get(f"{BASE_URL}/api/accuracy").json()
+            is_placeholder = bool(report.get("is_placeholder"))
 
             page.goto(f"{BASE_URL}/#station")
             page.wait_for_selector("#file-input", state="attached")
@@ -89,6 +101,10 @@ def run() -> int:
             page.wait_for_selector("#accuracy-modes table")
             if is_placeholder:
                 check(page.is_visible("text=Placeholder numbers"), "placeholder banner missing", width)
+            for part, selector in ACCURACY_SECTIONS.items():
+                if report.get(part):
+                    check(page.locator(selector).count() > 0, f"accuracy screen misses the {part!r} section", width)
+            check("NaN" not in page.inner_text("#view"), "NaN on the accuracy screen", width)
             shot(page, "accuracy", width)
             page.close()
         browser.close()

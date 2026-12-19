@@ -9,6 +9,9 @@ Pipeline for one call:
     provider.complete() with retries + exponential backoff                   │
         ├─ ok ──> validate against schema ──> write cache ───────────────────┤
         └─ error ──> degrade_on_error? fallback() (source="fallback") ───────┘ or raise LLMError
+
+An optional `deadline_s` bounds the provider part, retries included: when it passes, the call fails like a
+timeout (LLMTransientError), so a slow provider cannot outlive the caller's own time limit.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import re
 import time
 import types
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Literal, Union, get_args, get_origin
 
@@ -27,7 +31,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.config import Effort, Settings, get_settings
 from app.llm.cache import DiskCache, cache_key
-from app.llm.errors import LLMError, LLMOutputError
+from app.llm.errors import LLMError, LLMOutputError, LLMTransientError
 from app.llm.pricing import estimate_cost
 from app.llm.providers import AnthropicProvider, OpenAICompatProvider, Provider
 from app.llm.types import CallMeta, Completion, CompletionRequest, ImagePart, LLMResult, Source, UsageTotals
@@ -39,6 +43,14 @@ _BACKOFF_BASE_S = 0.5
 _BACKOFF_MAX_S = 8.0
 
 Sleep = Callable[[float], Awaitable[None]]
+
+
+@dataclass
+class _Progress:
+    """What the retry loop has done so far, readable after it is cancelled by a deadline."""
+
+    attempts: int = 0
+    wasted_usd: float = 0.0
 
 
 class LLMClient:
@@ -90,6 +102,7 @@ class LLMClient:
         use_cache: bool = True,
         degrade_on_error: bool | None = None,
         images: Sequence[ImagePart] = (),
+        deadline_s: float | None = None,
     ) -> LLMResult[T]:
         """Ask the model for a JSON answer that validates against `schema`.
 
@@ -105,6 +118,8 @@ class LLMClient:
             use_cache: Read/write the disk cache.
             degrade_on_error: Return `fallback()` instead of raising; defaults to LLM_DEGRADE_ON_ERROR.
             images: Images sent with the user message (vision); their hashes are part of the cache key.
+            deadline_s: Wall-clock limit for the provider calls, retries and backoff included. When it passes,
+                the call fails with LLMTransientError (then degrades or raises like any other error).
         """
         model = model or self.settings.llm_model
         effort = self.settings.llm_effort or effort
@@ -151,15 +166,30 @@ class LLMClient:
             effort=effort,
             images=tuple(images),
         )
+        progress = _Progress()
+        deadline = asyncio.timeout(deadline_s)  # None: no deadline
         try:
-            output, completion, attempts, wasted_usd = await self._complete_with_retries(request, schema)
+            try:
+                async with deadline:
+                    output, completion, attempts, wasted_usd = await self._complete_with_retries(
+                        request, schema, progress
+                    )
+            except TimeoutError as exc:
+                if deadline_s is None or not deadline.expired():
+                    raise  # a TimeoutError from elsewhere, not our deadline
+                timed_out = LLMTransientError(f"no usable answer within the {deadline_s:g} s deadline")
+                timed_out.cost_usd = progress.wasted_usd or None
+                timed_out.attempts = progress.attempts
+                raise timed_out from exc
         except LLMError as exc:
             degrade = self.settings.llm_degrade_on_error if degrade_on_error is None else degrade_on_error
             if not degrade:
                 raise
             log.error("LLM failed, using fallback: %s", exc)
             error = f"{type(exc).__name__}: {exc}"
-            return self._finish(LLMResult(output=offline_answer(), meta=meta("fallback", error=error)))
+            # Unusable answers before the failure were still billed: keep their cost and the attempts made.
+            fallback_meta = meta("fallback", error=error, cost_usd=exc.cost_usd, attempts=exc.attempts)
+            return self._finish(LLMResult(output=offline_answer(), meta=fallback_meta))
 
         usage = {
             "model": completion.model,
@@ -175,25 +205,30 @@ class LLMClient:
         return self._finish(LLMResult(output=output, meta=meta("llm", attempts=attempts, **usage)))
 
     async def _complete_with_retries[T: BaseModel](
-        self, request: CompletionRequest, schema: type[T]
+        self, request: CompletionRequest, schema: type[T], progress: _Progress | None = None
     ) -> tuple[T, Completion, int, float]:
         """Parsed output, last completion, attempts made, and the known cost of earlier billed attempts.
 
         An attempt that was answered but unusable (invalid JSON, truncated, refused) is still billed. Its
-        cost is added up; if every attempt fails, the total travels on the raised error as `cost_usd`.
+        cost is added up; if every attempt fails, the total travels on the raised error as `cost_usd`, and the
+        number of attempts as `attempts`. `progress` mirrors both while the loop runs (for a deadline).
         """
         max_attempts = self.settings.llm_max_retries + 1
+        progress = progress or _Progress()
         wasted_usd = 0.0
         for attempt in range(1, max_attempts + 1):
             completion: Completion | None = None
+            progress.attempts = attempt
             try:
                 completion = await self.provider.complete(request)
                 return parse_output(completion.text, schema), completion, attempt, wasted_usd
             except LLMError as exc:
                 billed = completion_cost(completion) if completion is not None else exc.cost_usd
                 wasted_usd += billed or 0.0
+                progress.wasted_usd = wasted_usd
                 if not exc.retryable or attempt == max_attempts:
                     exc.cost_usd = wasted_usd if wasted_usd > 0 else exc.cost_usd
+                    exc.attempts = attempt
                     raise
                 delay = exc.retry_after or min(_BACKOFF_BASE_S * 2 ** (attempt - 1), _BACKOFF_MAX_S)
                 delay += random.uniform(0, delay / 4)  # jitter: batch requests don't retry in lockstep
@@ -337,6 +372,7 @@ async def structured[T: BaseModel](
     use_cache: bool = True,
     degrade_on_error: bool | None = None,
     images: Sequence[ImagePart] = (),
+    deadline_s: float | None = None,
 ) -> LLMResult[T]:
     """Shortcut for `get_llm().structured(...)` — see `LLMClient.structured` for arguments."""
     return await get_llm().structured(
@@ -350,4 +386,5 @@ async def structured[T: BaseModel](
         use_cache=use_cache,
         degrade_on_error=degrade_on_error,
         images=images,
+        deadline_s=deadline_s,
     )

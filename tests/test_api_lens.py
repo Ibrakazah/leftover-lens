@@ -16,6 +16,8 @@ from app.config import get_settings
 from app.lens import images, store
 from app.lens.schemas import AccuracyReport, DashboardData, DayInfo, DayMenu, SampleTray, ScanResult
 from app.main import app
+from tests.test_harness import FakeProvider, answer_json, use_provider
+from tests.test_images import png_claiming
 
 TRAY = Path(__file__).parent / "fixtures" / "tray.jpg"
 DAY = "2024-07-12"
@@ -303,3 +305,87 @@ def test_ui_is_served(client: TestClient) -> None:
     assert index.status_code == 200
     assert "Leftover Lens" in index.text
     assert client.get("/static/app.js").status_code == 200
+
+
+def _use_fake_model(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, delay_s: float = 0
+) -> FakeProvider:
+    """Model-backed scans through a fake provider (nothing reaches the network), with a fresh daily count."""
+    menu = DayMenu.model_validate(client.get("/api/menu", params={"day": DAY}).json())
+    provider = FakeProvider(answer_json(menu), delay_s=delay_s)
+    use_provider(monkeypatch, tmp_path, provider)
+    monkeypatch.setattr(api, "_scans_today", {})
+    return provider
+
+
+def test_model_scans_stop_at_the_daily_limit(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("LIVE_SCANS_PER_DAY", "2")
+    get_settings.cache_clear()
+    monkeypatch.setattr(api, "_scans_today", {})
+    assert [_scan(client)[0] for _ in range(3)] == [200, 200, 200]  # mock scans cost nothing and are not counted
+    provider = _use_fake_model(client, monkeypatch, tmp_path)
+    assert [_scan(client)[0] for _ in range(2)] == [200, 200]
+    calls = provider.calls
+    status, body = _scan(client)
+    assert status == 429
+    assert "daily demo limit of 2 live scans" in str(body["detail"])
+    assert provider.calls == calls  # refused before the model call
+    sample = SampleTray.model_validate(client.get("/api/samples").json()[0])
+    assert client.post(f"/api/samples/{sample.tray_id}/scan").status_code == 200  # samples stay available
+
+
+def test_a_slow_model_call_ends_at_the_scan_deadline(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("SCAN_DEADLINE_S", "0.05")
+    get_settings.cache_clear()
+    _use_fake_model(client, monkeypatch, tmp_path, delay_s=5)
+    status, body = _scan(client)
+    assert status == 200
+    scan = ScanResult.model_validate(body)
+    assert scan.meta.source == "fallback"  # course priors, clearly marked
+    assert scan.meta.error is not None and "deadline" in scan.meta.error
+
+
+def test_live_money_uses_the_menu_prices(client: TestClient) -> None:
+    pytest.importorskip("app.lens.diagnosis")
+    _put_live_menu(client)  # rice 250 g at $0.80; the soup has no cost
+    empty = DashboardData.model_validate(client.get("/api/dashboard", params={"source": "live"}).json())
+    assert empty.totals.cost_per_kg == pytest.approx(3.2)
+    _scan(client, day="live")
+    board = DashboardData.model_validate(client.get("/api/dashboard", params={"source": "live"}).json())
+    assert board.totals.cost_per_kg == pytest.approx(3.2)
+    assert board.note is not None
+    assert api.MENU_PRICE_NOTE in board.note and "(1 of 2 dishes priced)" in board.note
+
+
+def test_live_money_without_menu_prices_is_an_assumption(client: TestClient) -> None:
+    pytest.importorskip("app.lens.diagnosis")
+    dishes = json.dumps([{"name": "Plov", "course": "second", "portion_g": 200}])
+    files = {"reference": ("ref.jpg", _tray(), "image/jpeg")}
+    assert client.put("/api/menu/live", data={"dishes": dishes}, files=files).status_code == 200
+    _scan(client, day="live")
+    board = DashboardData.model_validate(client.get("/api/dashboard", params={"source": "live"}).json())
+    assert board.totals.cost_per_kg == pytest.approx(get_settings().cost_per_kg_usd)
+    assert board.note is not None and "assumed" in board.note and api.MENU_PRICE_NOTE not in board.note
+
+
+def test_health_says_where_photos_go(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    health = client.get("/health").json()
+    assert health["mock"] is True and health["model_host"] is None and health["keep_photos"] is False
+    monkeypatch.setenv("KEEP_PHOTOS", "true")
+    monkeypatch.setenv("LLM_PROVIDER", "openai_compat")
+    monkeypatch.setenv("OPENAI_COMPAT_BASE_URL", "https://openrouter.ai/api/v1")
+    get_settings.cache_clear()
+    _use_fake_model(client, monkeypatch, tmp_path)
+    health = client.get("/health").json()
+    assert health["mock"] is False and health["model_host"] == "openrouter.ai" and health["keep_photos"] is True
+
+
+def test_scan_with_too_many_pixels_is_413(client: TestClient) -> None:
+    files = {"image": ("big.png", png_claiming(8200, 8200), "image/png")}  # 67 MP from a tiny upload
+    response = client.post("/api/scan", data={"day": DAY, "mode": "reference"}, files=files)
+    assert response.status_code == 413
+    assert "megapixels" in response.json()["detail"]

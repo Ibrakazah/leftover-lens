@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Final
@@ -36,6 +37,7 @@ from app.lens.schemas import (
     TrayDishObs,
     WasteTotals,
 )
+from app.llm import get_llm
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +50,8 @@ LIVE_REFERENCE_URL = "/api/menu/live/reference.jpg"
 MAX_LIVE_DISHES = 12
 MAX_BODY_BYTES: Final = 2 * images.MAX_INPUT_BYTES + 256 * 1024
 """Largest /api request body: two photos (paired scan) plus the form fields and multipart overhead."""
+MENU_PRICE_NOTE: Final = "from the menu's cost per portion"
+"""Phrase of the live dashboard note when money uses the menu's prices (the UI looks for it)."""
 
 router = APIRouter(prefix="/api", tags=["lens"])
 
@@ -223,6 +227,27 @@ async def live_reference() -> Response:
 
 # --- scan -----------------------------------------------------------------------------------
 
+_scans_today: dict[str, int] = {}
+"""Model-backed scans per UTC day in this process (one instance on a serverless host)."""
+
+
+def _count_model_scan() -> None:
+    """Count one scan that will call the model; 429 once LIVE_SCANS_PER_DAY is used up for today (UTC).
+
+    Mock scans and sample trays cost nothing and are not counted. Runs on the event loop, between awaits, so
+    the check and the increment cannot interleave."""
+    limit = get_settings().live_scans_per_day
+    if limit == 0 or get_llm().mock:
+        return
+    today = datetime.now(UTC).date().isoformat()
+    used = _scans_today.get(today, 0)
+    if used >= limit:
+        raise HTTPException(
+            status_code=429, detail=f"daily demo limit of {limit} live scans reached - try a sample tray"
+        )
+    _scans_today.clear()  # only today's count matters
+    _scans_today[today] = used + 1
+
 
 def _reference_bytes(day: str) -> bytes:
     """Reference photo of a day already checked by `_menu_for` (so `day` is a known date or "live")."""
@@ -255,8 +280,16 @@ async def scan(
     after = await asyncio.to_thread(_jpeg, after_raw, "image")
     before = await asyncio.to_thread(_jpeg, before_raw, "before_image") if before_raw is not None else None
     reference = await asyncio.to_thread(_reference_bytes, day) if mode == "reference" else None
+    _count_model_scan()
     try:
-        result = await estimate_tray(after, menu, mode, reference_image=reference, before_image=before)
+        result = await estimate_tray(
+            after,
+            menu,
+            mode,
+            reference_image=reference,
+            before_image=before,
+            deadline_s=get_settings().scan_deadline_s,
+        )
     except images.ImageError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
     except ValidationError:
@@ -345,7 +378,7 @@ async def scan_sample(tray_id: str) -> ScanResult:
 # --- dashboard and accuracy -----------------------------------------------------------------
 
 
-def _empty_dashboard(note: str) -> DashboardData:
+def _empty_dashboard(note: str, cost_per_kg: float | None = None) -> DashboardData:
     return DashboardData(
         source=LIVE,
         days=[],
@@ -357,7 +390,7 @@ def _empty_dashboard(note: str) -> DashboardData:
             waste_share=0.0,
             waste_g_per_tray=0.0,
             money_per_month=0.0,
-            cost_per_kg=get_settings().cost_per_kg_usd,
+            cost_per_kg=get_settings().cost_per_kg_usd if cost_per_kg is None else cost_per_kg,
         ),
         daily=[],
         dishes=[],
@@ -365,10 +398,31 @@ def _empty_dashboard(note: str) -> DashboardData:
     )
 
 
+def _menu_price(menu: DayMenu) -> tuple[float, str]:
+    """USD per kg for the live dashboard and a sentence saying where it comes from.
+
+    With costs on the menu: total cost / total grams of the priced dishes (one standard portion each), so
+    every dish is valued at about the menu's average price per kg. Otherwise COST_PER_KG_USD, an assumption."""
+    priced = [d for d in menu.dishes if d.cost_per_portion is not None]
+    grams = sum(d.portion_g for d in priced)
+    if priced and grams > 0:
+        per_kg = 1000.0 * sum(d.cost_per_portion or 0.0 for d in priced) / grams
+        return per_kg, (
+            f"Money uses ${per_kg:.2f}/kg {MENU_PRICE_NOTE} ({len(priced)} of {len(menu.dishes)} dishes priced)."
+        )
+    assumed = get_settings().cost_per_kg_usd
+    return assumed, f"Money uses an assumed ${assumed:.2f}/kg: the menu has no cost per portion."
+
+
+def _with_note(board: DashboardData, sentence: str) -> DashboardData:
+    return board.model_copy(update={"note": f"{board.note} {sentence}" if board.note else sentence})
+
+
 def _live_dashboard() -> DashboardData:
     menu = store.load_live_menu()
     if menu is None:
         return _empty_dashboard("No live menu yet. Set it on the Menu screen, then scan trays at the Station.")
+    cost_per_kg, price_note = _menu_price(menu)
     on_menu = {dish.dish_id for dish in menu.dishes}
     obs = [
         TrayDishObs(
@@ -387,15 +441,16 @@ def _live_dashboard() -> DashboardData:
         if dish.dish_id in on_menu  # a dish the current menu does not have cannot be attributed
     ]
     if not obs:
-        return _empty_dashboard("No live scans yet. Scan a tray at the Station.")
+        return _empty_dashboard(f"No live scans yet. Scan a tray at the Station. {price_note}", cost_per_kg)
     try:
         from app.lens.diagnosis import build_dashboard
     except ModuleNotFoundError as exc:
         if exc.name != "app.lens.diagnosis":
             raise
         log.warning("app.lens.diagnosis is missing: serving an empty live dashboard")
-        return _empty_dashboard("The diagnosis module is not available yet.")
-    return build_dashboard(source="live", menus={LIVE: menu}, obs=obs, cost_per_kg=get_settings().cost_per_kg_usd)
+        return _empty_dashboard("The diagnosis module is not available yet.", cost_per_kg)
+    board = build_dashboard(source="live", menus={LIVE: menu}, obs=obs, cost_per_kg=cost_per_kg)
+    return _with_note(board, price_note)
 
 
 @router.get("/dashboard")

@@ -298,3 +298,60 @@ def test_a_failed_cache_write_does_not_lose_the_answer(tmp_path: Path) -> None:
     cache = DiskCache(blocker / "llm", enabled=True)
     cache.set("ab" + "0" * 62, {"answer": 1})  # must not raise
     assert cache.get("ab" + "0" * 62) is None
+
+
+# --- deadline ---------------------------------------------------------------------------------
+
+
+class SlowProvider:
+    """Answers `replies` in order; each call first waits `delay_s` (real time) and costs `cost`."""
+
+    name = "fake"
+
+    def __init__(self, *replies: str, delay_s: float, cost: float | None = 0.01) -> None:
+        self.replies = list(replies)
+        self.delay_s = delay_s
+        self.cost = cost
+        self.calls = 0
+
+    async def complete(self, request: CompletionRequest) -> Completion:
+        self.calls += 1
+        await asyncio.sleep(self.delay_s)
+        return Completion(
+            text=self.replies.pop(0), model=request.model, input_tokens=100, output_tokens=20, cost_usd=self.cost
+        )
+
+    async def aclose(self) -> None:
+        return None
+
+
+def test_deadline_turns_a_slow_call_into_the_fallback(tmp_path: Path) -> None:
+    client = make_client(tmp_path, SlowProvider(GOOD, delay_s=5), llm_degrade_on_error=True)
+    result = run(client.structured("s", "u", Verdict, fallback=lambda: Verdict(label="ok", score=9), deadline_s=0.05))
+    assert result.meta.source == "fallback"
+    assert result.meta.error is not None and "deadline" in result.meta.error
+    assert result.meta.attempts == 1
+    assert result.meta.latency_ms < 2000
+
+
+def test_deadline_without_degrading_raises_a_transient_error(tmp_path: Path) -> None:
+    client = make_client(tmp_path, SlowProvider(GOOD, delay_s=5))
+    with pytest.raises(LLMTransientError, match="deadline"):
+        run(client.structured("s", "u", Verdict, degrade_on_error=False, deadline_s=0.05))
+
+
+def test_deadline_keeps_the_cost_of_answers_already_billed(tmp_path: Path) -> None:
+    # The first answer arrives in time but is unusable (billed); the retry is still running at the deadline.
+    provider = SlowProvider("not json", GOOD, delay_s=0.2, cost=0.004)
+    client = make_client(tmp_path, provider, llm_max_retries=2)
+    with pytest.raises(LLMTransientError) as info:
+        run(client.structured("s", "u", Verdict, degrade_on_error=False, deadline_s=0.3))
+    assert provider.calls == 2
+    assert info.value.cost_usd == pytest.approx(0.004)
+    assert info.value.attempts == 2
+
+
+def test_a_fast_answer_is_not_affected_by_the_deadline(tmp_path: Path) -> None:
+    result = run(make_client(tmp_path, FakeProvider(GOOD)).structured("s", "u", Verdict, deadline_s=5))
+    assert result.meta.source == "llm"
+    assert result.output == Verdict(label="bad", score=2)

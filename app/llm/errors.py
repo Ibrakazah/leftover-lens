@@ -15,6 +15,8 @@ class LLMError(Exception):
         self.retry_after = retry_after
         self.cost_usd: float | None = None
         """Known cost of the attempts that were answered (and so billed) before this error, if any."""
+        self.attempts = 0
+        """Provider calls made before the client gave up (set by LLMClient; 0 if it was never called)."""
 
 
 class LLMTransientError(LLMError):
