@@ -24,3 +24,7 @@ __pycache__/
 docs/screens/
 # Raw screen recordings for the video (scripts/record_demo.py)
 docs/media/clips/
+# Vercel CLI link and its OIDC token
+.vercel
+.env*
+!.env.example
