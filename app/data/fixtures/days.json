@@ -1,0 +1,23 @@
+[
+  {
+    "day": "2024-07-11",
+    "split": "dev",
+    "weekday": "Thursday",
+    "n_trays": 10,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-17",
+    "split": "test",
+    "weekday": "Wednesday",
+    "n_trays": 21,
+    "combined_second_side": false
+  },
+  {
+    "day": "live",
+    "split": "live",
+    "weekday": null,
+    "n_trays": 0,
+    "combined_second_side": false
+  }
+]

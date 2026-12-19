@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     cors_origins: list[str] = Field(default=["*"], description='JSON list, e.g. ["https://my-front.app"].')
     log_level: str = "INFO"
 
+    # --- Leftover Lens ----------------------------------------------------------
+    flic_dir: Path = Field(default=Path("../datasets/flic"), description="FLIC dataset, outside the repo.")
+    spend_cap_usd: float = Field(default=15.0, ge=0, description="Stop for all live eval runs together.")
+    scans_dir: Path = Field(default=Path("data"), description="Live menu and scans; /tmp on Vercel.")
+    keep_photos: bool = Field(default=False, description="Store tray photos after estimation.")
+    cost_per_kg_usd: float = Field(default=3.0, gt=0, description="Assumed food cost (FLIC has no prices).")
+
     @property
     def api_key(self) -> str | None:
         """API key of the active provider, or None when it is not configured."""

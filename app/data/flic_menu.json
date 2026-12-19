@@ -1,0 +1,862 @@
+[
+  {
+    "day": "2024-06-27",
+    "split": "dev",
+    "weekday": "Thursday",
+    "dishes": [
+      {
+        "dish_id": "2024-06-27:first",
+        "day": "2024-06-27",
+        "course": "first",
+        "name": "Pasta Bolognese style",
+        "portion_g": 157.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-06-27:second",
+        "day": "2024-06-27",
+        "course": "second",
+        "name": "Zucchini omelet",
+        "portion_g": 126.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-06-27:side",
+        "day": "2024-06-27",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 88.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-06-27:bread",
+        "day": "2024-06-27",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-06-27_1215",
+    "reference_image_url": "/static/reference/2024-06-27.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-06-28",
+    "split": "dev",
+    "weekday": "Friday",
+    "dishes": [
+      {
+        "dish_id": "2024-06-28:first",
+        "day": "2024-06-28",
+        "course": "first",
+        "name": "Whole pasta with tomato and basil",
+        "portion_g": 170.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-06-28:second",
+        "day": "2024-06-28",
+        "course": "second",
+        "name": "Chickpea and potato pattie",
+        "portion_g": 138.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-06-28:side",
+        "day": "2024-06-28",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 92.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-06-28:bread",
+        "day": "2024-06-28",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-06-28_1207",
+    "reference_image_url": "/static/reference/2024-06-28.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-01",
+    "split": "dev",
+    "weekday": "Monday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-01:first",
+        "day": "2024-07-01",
+        "course": "first",
+        "name": "Whole pasta with zucchini",
+        "portion_g": 175.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-01:second",
+        "day": "2024-07-01",
+        "course": "second",
+        "name": "Roast pork",
+        "portion_g": 95.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-01:side",
+        "day": "2024-07-01",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 36.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-01:bread",
+        "day": "2024-07-01",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-01_1210",
+    "reference_image_url": "/static/reference/2024-07-01.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-02",
+    "split": "dev",
+    "weekday": "Tuesday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-02:first",
+        "day": "2024-07-02",
+        "course": "first",
+        "name": "Pasta with eggplant and tomatoes",
+        "portion_g": 148.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-02:second",
+        "day": "2024-07-02",
+        "course": "second",
+        "name": "Gratin-style cuttlefish",
+        "portion_g": 77.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-02:side",
+        "day": "2024-07-02",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 94.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-02:bread",
+        "day": "2024-07-02",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-02_1215",
+    "reference_image_url": "/static/reference/2024-07-02.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-03",
+    "split": "dev",
+    "weekday": "Wednesday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-03:first",
+        "day": "2024-07-03",
+        "course": "first",
+        "name": "Rice with tomato and basil",
+        "portion_g": 226.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-03:second",
+        "day": "2024-07-03",
+        "course": "second",
+        "name": "Savory chard and spinach pie",
+        "portion_g": 198.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-03:side",
+        "day": "2024-07-03",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 101.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-03:bread",
+        "day": "2024-07-03",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-03_1208",
+    "reference_image_url": "/static/reference/2024-07-03.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-04",
+    "split": "dev",
+    "weekday": "Thursday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-04:first",
+        "day": "2024-07-04",
+        "course": "first",
+        "name": "Pizza margherita",
+        "portion_g": 258.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-04:second",
+        "day": "2024-07-04",
+        "course": "second",
+        "name": "Cooked ham",
+        "portion_g": 36.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-04:side",
+        "day": "2024-07-04",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 27.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-04_1201",
+    "reference_image_url": "/static/reference/2024-07-04.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-05",
+    "split": "dev",
+    "weekday": "Friday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-05:first",
+        "day": "2024-07-05",
+        "course": "first",
+        "name": "Pasta with olive oil and Parmesan",
+        "portion_g": 118.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-05:second",
+        "day": "2024-07-05",
+        "course": "second",
+        "name": "Lentil flan",
+        "portion_g": 118.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-05:side",
+        "day": "2024-07-05",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 82.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-05:bread",
+        "day": "2024-07-05",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-05_1204",
+    "reference_image_url": "/static/reference/2024-07-05.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-08",
+    "split": "dev",
+    "weekday": "Monday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-08:first",
+        "day": "2024-07-08",
+        "course": "first",
+        "name": "Whole pasta with eggplant",
+        "portion_g": 178.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-08:second",
+        "day": "2024-07-08",
+        "course": "second",
+        "name": "Turkey bites with lemon",
+        "portion_g": 113.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-08:side",
+        "day": "2024-07-08",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 45.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-08:bread",
+        "day": "2024-07-08",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-08_1201",
+    "reference_image_url": "/static/reference/2024-07-08.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-09",
+    "split": "dev",
+    "weekday": "Tuesday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-09:first",
+        "day": "2024-07-09",
+        "course": "first",
+        "name": "Pizza margherita",
+        "portion_g": 286.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-09:second",
+        "day": "2024-07-09",
+        "course": "second",
+        "name": "Cooked ham",
+        "portion_g": 33.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-09:side",
+        "day": "2024-07-09",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 81.5,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-09_1206",
+    "reference_image_url": "/static/reference/2024-07-09.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-10",
+    "split": "dev",
+    "weekday": "Wednesday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-10:first",
+        "day": "2024-07-10",
+        "course": "first",
+        "name": "Pasta with tomato and tuna",
+        "portion_g": 171.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-10:second",
+        "day": "2024-07-10",
+        "course": "second",
+        "name": "Spinach omelet",
+        "portion_g": 107.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-10:side",
+        "day": "2024-07-10",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 46.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-10:bread",
+        "day": "2024-07-10",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-10_1204",
+    "reference_image_url": "/static/reference/2024-07-10.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-11",
+    "split": "dev",
+    "weekday": "Thursday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-11:first",
+        "day": "2024-07-11",
+        "course": "first",
+        "name": "Ricotta and spinach tortelli",
+        "portion_g": 202.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-11:second",
+        "day": "2024-07-11",
+        "course": "second",
+        "name": "Parmesan cheese",
+        "portion_g": 40.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-11:side",
+        "day": "2024-07-11",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 88.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-11:bread",
+        "day": "2024-07-11",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-11_1201",
+    "reference_image_url": "/static/reference/2024-07-11.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-12",
+    "split": "test",
+    "weekday": "Friday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-12:first",
+        "day": "2024-07-12",
+        "course": "first",
+        "name": "Pasta with zucchini",
+        "portion_g": 185.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-12:second",
+        "day": "2024-07-12",
+        "course": "second",
+        "name": "Cod fillets with potatoes",
+        "portion_g": 88.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-12:side",
+        "day": "2024-07-12",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 74.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-12:bread",
+        "day": "2024-07-12",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-12_1203",
+    "reference_image_url": "/static/reference/2024-07-12.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-15",
+    "split": "test",
+    "weekday": "Monday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-15:first",
+        "day": "2024-07-15",
+        "course": "first",
+        "name": "Pasta with tomato and basil",
+        "portion_g": 197.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-15:second",
+        "day": "2024-07-15",
+        "course": "second",
+        "name": "Legume pattie",
+        "portion_g": 118.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-15:side",
+        "day": "2024-07-15",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 47.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-15:bread",
+        "day": "2024-07-15",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-15_1215",
+    "reference_image_url": "/static/reference/2024-07-15.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-16",
+    "split": "test",
+    "weekday": "Tuesday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-16:first",
+        "day": "2024-07-16",
+        "course": "first",
+        "name": "Rice with oil and Parmesan",
+        "portion_g": 176.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-16:second",
+        "day": "2024-07-16",
+        "course": "second",
+        "name": "Gratin-style plaice fillets",
+        "portion_g": 92.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-16:side",
+        "day": "2024-07-16",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 79.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-16:bread",
+        "day": "2024-07-16",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-16_1203",
+    "reference_image_url": "/static/reference/2024-07-16.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-17",
+    "split": "test",
+    "weekday": "Wednesday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-17:first",
+        "day": "2024-07-17",
+        "course": "first",
+        "name": "Pasta with vegetables",
+        "portion_g": 229.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-17:second",
+        "day": "2024-07-17",
+        "course": "second",
+        "name": "Chicken upper thigh",
+        "portion_g": 118.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-17:side",
+        "day": "2024-07-17",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 56.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-17:bread",
+        "day": "2024-07-17",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-17_1208",
+    "reference_image_url": "/static/reference/2024-07-17.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-18",
+    "split": "test",
+    "weekday": "Thursday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-18:first",
+        "day": "2024-07-18",
+        "course": "first",
+        "name": "Pasta with tomato and peas",
+        "portion_g": 256.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-18:second",
+        "day": "2024-07-18",
+        "course": "second",
+        "name": "Swiss chard and ricotta omelet",
+        "portion_g": 118.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-18:side",
+        "day": "2024-07-18",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 121.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-18:bread",
+        "day": "2024-07-18",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-18_1212",
+    "reference_image_url": "/static/reference/2024-07-18.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-19",
+    "split": "test",
+    "weekday": "Friday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-19:first",
+        "day": "2024-07-19",
+        "course": "first",
+        "name": "Pizza margherita",
+        "portion_g": 272.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-19:second",
+        "day": "2024-07-19",
+        "course": "second",
+        "name": "Cooked ham",
+        "portion_g": 45.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-19:side",
+        "day": "2024-07-19",
+        "course": "side",
+        "name": "Side of the day",
+        "portion_g": 80.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-19:bread",
+        "day": "2024-07-19",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-19_1204",
+    "reference_image_url": "/static/reference/2024-07-19.jpg",
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-22",
+    "split": "test",
+    "weekday": "Monday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-22:first",
+        "day": "2024-07-22",
+        "course": "first",
+        "name": "Pasta with pesto sauce",
+        "portion_g": 177.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-22:second",
+        "day": "2024-07-22",
+        "course": "second",
+        "name": "Cod with tomato and olives with side",
+        "portion_g": 149.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-22:bread",
+        "day": "2024-07-22",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-22_1219",
+    "reference_image_url": "/static/reference/2024-07-22.jpg",
+    "combined_second_side": true
+  },
+  {
+    "day": "2024-07-23",
+    "split": "test",
+    "weekday": "Tuesday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-23:first",
+        "day": "2024-07-23",
+        "course": "first",
+        "name": "Three-color cold pasta salad",
+        "portion_g": 181.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-23:second",
+        "day": "2024-07-23",
+        "course": "second",
+        "name": "Gratin-style chicken bites with side",
+        "portion_g": 141.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-23:bread",
+        "day": "2024-07-23",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-23_1202",
+    "reference_image_url": "/static/reference/2024-07-23.jpg",
+    "combined_second_side": true
+  },
+  {
+    "day": "2024-07-24",
+    "split": "test",
+    "weekday": "Wednesday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-24:first",
+        "day": "2024-07-24",
+        "course": "first",
+        "name": "Pizza margherita",
+        "portion_g": 265.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-24:second",
+        "day": "2024-07-24",
+        "course": "second",
+        "name": "Cooked ham with side",
+        "portion_g": 65.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-24_1216",
+    "reference_image_url": "/static/reference/2024-07-24.jpg",
+    "combined_second_side": true
+  },
+  {
+    "day": "2024-07-25",
+    "split": "test",
+    "weekday": "Thursday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-25:first",
+        "day": "2024-07-25",
+        "course": "first",
+        "name": "Pasta Bolognese style",
+        "portion_g": 227.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-25:second",
+        "day": "2024-07-25",
+        "course": "second",
+        "name": "Zucchini omelet with side",
+        "portion_g": 186.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-25:bread",
+        "day": "2024-07-25",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-25_1201",
+    "reference_image_url": "/static/reference/2024-07-25.jpg",
+    "combined_second_side": true
+  },
+  {
+    "day": "2024-07-26",
+    "split": "test",
+    "weekday": "Friday",
+    "dishes": [
+      {
+        "dish_id": "2024-07-26:first",
+        "day": "2024-07-26",
+        "course": "first",
+        "name": "Whole pasta with tomato and basil",
+        "portion_g": 264.0,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-26:second",
+        "day": "2024-07-26",
+        "course": "second",
+        "name": "Chickpea and potato pattie with side",
+        "portion_g": 163.5,
+        "cost_per_portion": null
+      },
+      {
+        "dish_id": "2024-07-26:bread",
+        "day": "2024-07-26",
+        "course": "bread",
+        "name": "Bread roll",
+        "portion_g": 50.0,
+        "cost_per_portion": null
+      }
+    ],
+    "reference_tray_id": "2024-07-26_1208",
+    "reference_image_url": "/static/reference/2024-07-26.jpg",
+    "combined_second_side": true
+  }
+]

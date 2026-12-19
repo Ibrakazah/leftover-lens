@@ -1,0 +1,42 @@
+{
+  "day": "2024-07-17",
+  "split": "test",
+  "weekday": "Wednesday",
+  "dishes": [
+    {
+      "dish_id": "2024-07-17:first",
+      "day": "2024-07-17",
+      "course": "first",
+      "name": "Pasta with vegetables",
+      "portion_g": 229.0,
+      "cost_per_portion": null
+    },
+    {
+      "dish_id": "2024-07-17:second",
+      "day": "2024-07-17",
+      "course": "second",
+      "name": "Chicken upper thigh",
+      "portion_g": 118.0,
+      "cost_per_portion": null
+    },
+    {
+      "dish_id": "2024-07-17:side",
+      "day": "2024-07-17",
+      "course": "side",
+      "name": "Side of the day",
+      "portion_g": 56.0,
+      "cost_per_portion": null
+    },
+    {
+      "dish_id": "2024-07-17:bread",
+      "day": "2024-07-17",
+      "course": "bread",
+      "name": "Bread roll",
+      "portion_g": 50.0,
+      "cost_per_portion": null
+    }
+  ],
+  "reference_tray_id": "2024-07-17_1208",
+  "reference_image_url": "/static/reference/2024-07-17.jpg",
+  "combined_second_side": false
+}

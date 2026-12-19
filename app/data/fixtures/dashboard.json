@@ -1,0 +1,95 @@
+{
+  "source": "flic_scale",
+  "days": [
+    "2024-07-17"
+  ],
+  "totals": {
+    "n_days": 1,
+    "n_trays": 21,
+    "served_g": 8400.0,
+    "waste_g": 1300.0,
+    "waste_share": 0.155,
+    "waste_g_per_tray": 61.9,
+    "money_per_month": 85.8,
+    "cost_per_kg": 3.0
+  },
+  "daily": [
+    {
+      "day": "2024-07-17",
+      "split": "test",
+      "n_trays": 21,
+      "served_g": 8400.0,
+      "waste_g": 1300.0,
+      "waste_share": 0.155
+    }
+  ],
+  "dishes": [
+    {
+      "dish_id": "2024-07-17:second",
+      "day": "2024-07-17",
+      "split": "test",
+      "course": "second",
+      "name": "Chicken upper thigh",
+      "portion_g": 118.0,
+      "n_trays": 21,
+      "n_present": 20,
+      "mean_left_pct": 24.0,
+      "untouched_share": 0.1,
+      "waste_g": 566.0,
+      "waste_g_per_tray": 28.3,
+      "histogram": [
+        7,
+        3,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        0,
+        2
+      ],
+      "diagnosis": "portion",
+      "recommendation": "Cut the portion from 118 g to 95 g: 3 of 4 students would still finish it. Offer seconds on request.",
+      "new_portion_g": 95.0,
+      "saving_g_per_day": 460.0,
+      "saving_money_per_month": 30.4,
+      "scale_diagnosis": "portion",
+      "scale_mean_left_pct": 24.0
+    },
+    {
+      "dish_id": "2024-07-17:side",
+      "day": "2024-07-17",
+      "split": "test",
+      "course": "side",
+      "name": "Side of the day",
+      "portion_g": 56.0,
+      "n_trays": 21,
+      "n_present": 17,
+      "mean_left_pct": 41.0,
+      "untouched_share": 0.29,
+      "waste_g": 390.0,
+      "waste_g_per_tray": 22.9,
+      "histogram": [
+        5,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        0,
+        1,
+        4
+      ],
+      "diagnosis": "preference",
+      "recommendation": "Many trays come back untouched: change the recipe, replace the dish or offer a choice.",
+      "new_portion_g": null,
+      "saving_g_per_day": 276.1,
+      "saving_money_per_month": 18.2,
+      "scale_diagnosis": "preference",
+      "scale_mean_left_pct": 41.0
+    }
+  ],
+  "note": "Fixture: two dishes of one day."
+}

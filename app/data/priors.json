@@ -1,0 +1,33 @@
+{
+  "source": "FLIC dev split (27.06–11.07.2024), scale, dishes present on the tray",
+  "percent_left_median": {
+    "first": 2.64,
+    "second": 2.94,
+    "side": 6.67,
+    "bread": 0.0
+  },
+  "percent_left_mean": {
+    "first": 11.52,
+    "second": 24.66,
+    "side": 30.23,
+    "bread": 12.18
+  },
+  "grams_left_median": {
+    "first": 6.0,
+    "second": 3.0,
+    "side": 4.0,
+    "bread": 0.0
+  },
+  "grams_left_mean": {
+    "first": 22.42,
+    "second": 28.88,
+    "side": 23.76,
+    "bread": 6.09
+  },
+  "n": {
+    "first": 158,
+    "second": 146,
+    "side": 135,
+    "bread": 90
+  }
+}

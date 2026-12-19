@@ -14,6 +14,18 @@ Source = Literal["llm", "cache", "mock", "fallback"]
 
 
 @dataclass(frozen=True, slots=True)
+class ImagePart:
+    """One image of a vision request. `sha256` (of the decoded bytes) goes into the cache key."""
+
+    media_type: str
+    """e.g. "image/jpeg"."""
+    data_b64: str
+    sha256: str
+    label: str = ""
+    """Optional caption sent right before the image, e.g. "Image 1: reference tray"."""
+
+
+@dataclass(frozen=True, slots=True)
 class CompletionRequest:
     """What a provider needs to produce one JSON answer."""
 
@@ -23,6 +35,7 @@ class CompletionRequest:
     model: str
     max_tokens: int
     effort: Effort | None = None
+    images: tuple[ImagePart, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +48,8 @@ class Completion:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    cost_usd: float | None = None
+    """Cost reported by the provider (OpenRouter `usage.cost`); None -> estimated from the price table."""
 
 
 class CallMeta(BaseModel):

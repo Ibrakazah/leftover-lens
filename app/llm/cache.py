@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ from pydantic import BaseModel
 
 log = logging.getLogger(__name__)
 
-CACHE_VERSION = 1  # bump to invalidate every entry after a breaking change in the format
+CACHE_VERSION = 2  # bump to invalidate every entry after a breaking change in the format
 
 
 def cache_key(
@@ -29,8 +30,9 @@ def cache_key(
     user: str,
     schema: type[BaseModel],
     effort: str | None,
+    images: Sequence[tuple[str, str]] = (),
 ) -> str:
-    """Stable SHA-256 over everything that can change the answer."""
+    """Stable SHA-256 over everything that can change the answer, images included as (sha256, label)."""
     material = {
         "v": CACHE_VERSION,
         "provider": provider,
@@ -39,6 +41,7 @@ def cache_key(
         "user": user,
         "schema": schema.model_json_schema(),
         "effort": effort,
+        "images": [list(image) for image in images],
     }
     blob = json.dumps(material, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()

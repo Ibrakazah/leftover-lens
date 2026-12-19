@@ -1,0 +1,156 @@
+[
+  {
+    "day": "2024-06-27",
+    "split": "dev",
+    "weekday": "Thursday",
+    "n_trays": 21,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-06-28",
+    "split": "dev",
+    "weekday": "Friday",
+    "n_trays": 16,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-01",
+    "split": "dev",
+    "weekday": "Monday",
+    "n_trays": 12,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-02",
+    "split": "dev",
+    "weekday": "Tuesday",
+    "n_trays": 16,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-03",
+    "split": "dev",
+    "weekday": "Wednesday",
+    "n_trays": 14,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-04",
+    "split": "dev",
+    "weekday": "Thursday",
+    "n_trays": 16,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-05",
+    "split": "dev",
+    "weekday": "Friday",
+    "n_trays": 16,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-08",
+    "split": "dev",
+    "weekday": "Monday",
+    "n_trays": 12,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-09",
+    "split": "dev",
+    "weekday": "Tuesday",
+    "n_trays": 12,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-10",
+    "split": "dev",
+    "weekday": "Wednesday",
+    "n_trays": 14,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-11",
+    "split": "dev",
+    "weekday": "Thursday",
+    "n_trays": 10,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-12",
+    "split": "test",
+    "weekday": "Friday",
+    "n_trays": 11,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-15",
+    "split": "test",
+    "weekday": "Monday",
+    "n_trays": 23,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-16",
+    "split": "test",
+    "weekday": "Tuesday",
+    "n_trays": 23,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-17",
+    "split": "test",
+    "weekday": "Wednesday",
+    "n_trays": 21,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-18",
+    "split": "test",
+    "weekday": "Thursday",
+    "n_trays": 23,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-19",
+    "split": "test",
+    "weekday": "Friday",
+    "n_trays": 22,
+    "combined_second_side": false
+  },
+  {
+    "day": "2024-07-22",
+    "split": "test",
+    "weekday": "Monday",
+    "n_trays": 25,
+    "combined_second_side": true
+  },
+  {
+    "day": "2024-07-23",
+    "split": "test",
+    "weekday": "Tuesday",
+    "n_trays": 24,
+    "combined_second_side": true
+  },
+  {
+    "day": "2024-07-24",
+    "split": "test",
+    "weekday": "Wednesday",
+    "n_trays": 23,
+    "combined_second_side": true
+  },
+  {
+    "day": "2024-07-25",
+    "split": "test",
+    "weekday": "Thursday",
+    "n_trays": 24,
+    "combined_second_side": true
+  },
+  {
+    "day": "2024-07-26",
+    "split": "test",
+    "weekday": "Friday",
+    "n_trays": 23,
+    "combined_second_side": true
+  }
+]

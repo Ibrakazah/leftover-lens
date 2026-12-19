@@ -1,0 +1,286 @@
+{
+  "model": "placeholder",
+  "prompt_version": "v0",
+  "split": "test",
+  "generated_at": "2026-12-20T00:00:00+05:00",
+  "is_placeholder": true,
+  "modes": {
+    "reference": {
+      "n_trays": 231,
+      "n_items": 700,
+      "failure_rate": 0.0,
+      "review_share": 0.05,
+      "mae_g": 12.0,
+      "mae_g_ci": [
+        10.5,
+        13.5
+      ],
+      "skill_vs_zero": 0.319,
+      "mae_g_big": 24.0,
+      "n_items_big": 224,
+      "tray_mae_g": 26.400000000000002,
+      "bias_g": -1.0,
+      "r": 0.8,
+      "present_acc": 0.97,
+      "mae_pct": 9.0,
+      "per_course": {
+        "first": {
+          "n_items": 175,
+          "mae_g": 12.0,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "second": {
+          "n_items": 175,
+          "mae_g": 12.0,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "side": {
+          "n_items": 175,
+          "mae_g": 12.0,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "bread": {
+          "n_items": 175,
+          "mae_g": 12.0,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        }
+      },
+      "cost_per_tray_usd": 0.001,
+      "latency_p50_ms": 4000.0
+    },
+    "paired": {
+      "n_trays": 231,
+      "n_items": 700,
+      "failure_rate": 0.0,
+      "review_share": 0.05,
+      "mae_g": 11.0,
+      "mae_g_ci": [
+        9.5,
+        12.5
+      ],
+      "skill_vs_zero": 0.376,
+      "mae_g_big": 22.0,
+      "n_items_big": 224,
+      "tray_mae_g": 24.200000000000003,
+      "bias_g": -1.0,
+      "r": 0.8,
+      "present_acc": 0.97,
+      "mae_pct": 9.0,
+      "per_course": {
+        "first": {
+          "n_items": 175,
+          "mae_g": 11.0,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "second": {
+          "n_items": 175,
+          "mae_g": 11.0,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "side": {
+          "n_items": 175,
+          "mae_g": 11.0,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "bread": {
+          "n_items": 175,
+          "mae_g": 11.0,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        }
+      },
+      "cost_per_tray_usd": 0.001,
+      "latency_p50_ms": 4000.0
+    },
+    "paired_served": {
+      "n_trays": 231,
+      "n_items": 700,
+      "failure_rate": 0.0,
+      "review_share": 0.05,
+      "mae_g": 10.5,
+      "mae_g_ci": [
+        9.0,
+        12.0
+      ],
+      "skill_vs_zero": 0.404,
+      "mae_g_big": 21.0,
+      "n_items_big": 224,
+      "tray_mae_g": 23.1,
+      "bias_g": -1.0,
+      "r": 0.8,
+      "present_acc": 0.97,
+      "mae_pct": 9.0,
+      "per_course": {
+        "first": {
+          "n_items": 175,
+          "mae_g": 10.5,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "second": {
+          "n_items": 175,
+          "mae_g": 10.5,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "side": {
+          "n_items": 175,
+          "mae_g": 10.5,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        },
+        "bread": {
+          "n_items": 175,
+          "mae_g": 10.5,
+          "mae_pct": 9.0,
+          "bias_g": -1.0
+        }
+      },
+      "cost_per_tray_usd": 0.001,
+      "latency_p50_ms": 4000.0
+    }
+  },
+  "baselines": [
+    {
+      "name": "predict 0",
+      "description": "Every dish fully eaten",
+      "mae_g": 17.62,
+      "mae_g_ci": null,
+      "mae_g_big": null,
+      "skill_vs_zero": 0.0,
+      "note": null
+    },
+    {
+      "name": "course median",
+      "description": "Median grams left per course on dev",
+      "mae_g": 16.59,
+      "mae_g_ci": null,
+      "mae_g_big": null,
+      "skill_vs_zero": null,
+      "note": null
+    },
+    {
+      "name": "course mean",
+      "description": "Mean grams left per course on dev",
+      "mae_g": 23.18,
+      "mae_g_ci": null,
+      "mae_g_big": null,
+      "skill_vs_zero": null,
+      "note": null
+    },
+    {
+      "name": "pixel ratio × served",
+      "description": "Ideal masks: left/served pixels × weighed served grams",
+      "mae_g": 13.25,
+      "mae_g_ci": null,
+      "mae_g_big": null,
+      "skill_vs_zero": null,
+      "note": "Oracle: needs hand-drawn masks and a scale at serving."
+    },
+    {
+      "name": "pixel ratio × portion",
+      "description": "Ideal masks: left/served pixels × standard portion",
+      "mae_g": 13.54,
+      "mae_g_ci": null,
+      "mae_g_big": null,
+      "skill_vs_zero": null,
+      "note": "Oracle: needs hand-drawn masks."
+    }
+  ],
+  "dishday": {
+    "n_dish_days": 38,
+    "n_labeled": 31,
+    "mean_left_err_g_per_tray": 3.0,
+    "diagnosis_agreement": 0.8,
+    "always_ok_agreement": 0.69,
+    "recall_by_class": {
+      "ok": 0.9,
+      "portion": 0.6,
+      "preference": 0.5
+    },
+    "confusion": {
+      "ok": {
+        "ok": 19,
+        "portion": 2
+      },
+      "portion": {
+        "portion": 5,
+        "ok": 3
+      }
+    }
+  },
+  "sampling": {
+    "points": [
+      {
+        "k": 3,
+        "mean_abs_err_g_per_tray": 6.93,
+        "p90_abs_err_g_per_tray": 14.43,
+        "diagnosis_agreement": 0.69,
+        "n_dish_days": 60
+      },
+      {
+        "k": 5,
+        "mean_abs_err_g_per_tray": 5.37,
+        "p90_abs_err_g_per_tray": 11.18,
+        "diagnosis_agreement": 0.75,
+        "n_dish_days": 60
+      },
+      {
+        "k": 8,
+        "mean_abs_err_g_per_tray": 4.24,
+        "p90_abs_err_g_per_tray": 8.84,
+        "diagnosis_agreement": 0.84,
+        "n_dish_days": 60
+      },
+      {
+        "k": 10,
+        "mean_abs_err_g_per_tray": 3.79,
+        "p90_abs_err_g_per_tray": 7.91,
+        "diagnosis_agreement": 0.8999999999999999,
+        "n_dish_days": 60
+      },
+      {
+        "k": 15,
+        "mean_abs_err_g_per_tray": 3.1,
+        "p90_abs_err_g_per_tray": 6.45,
+        "diagnosis_agreement": 0.95,
+        "n_dish_days": 60
+      }
+    ],
+    "repeats": 1000,
+    "seed": 7,
+    "conclusion": "Placeholder."
+  },
+  "tournament": [
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "n_trays": 60,
+      "n_items": 180,
+      "mae_g": 13.0,
+      "mae_g_ci": null,
+      "skill_vs_zero": null,
+      "cost_per_tray_usd": null,
+      "latency_p50_ms": null,
+      "failure_rate": 0.0,
+      "winner": false,
+      "note": null
+    }
+  ],
+  "own_plates": null,
+  "points": [
+    {
+      "mode": "reference",
+      "course": "second",
+      "tray_id": "2024-07-17_1201",
+      "gt_g": 30.0,
+      "pred_g": 25.0
+    }
+  ]
+}

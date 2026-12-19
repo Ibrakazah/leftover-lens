@@ -19,7 +19,7 @@ import random
 import re
 import time
 import types
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from enum import Enum
 from typing import Any, Literal, Union, get_args, get_origin
 
@@ -30,7 +30,7 @@ from app.llm.cache import DiskCache, cache_key
 from app.llm.errors import LLMError, LLMOutputError
 from app.llm.pricing import estimate_cost
 from app.llm.providers import AnthropicProvider, OpenAICompatProvider, Provider
-from app.llm.types import CallMeta, Completion, CompletionRequest, LLMResult, Source, UsageTotals
+from app.llm.types import CallMeta, Completion, CompletionRequest, ImagePart, LLMResult, Source, UsageTotals
 
 log = logging.getLogger("app.llm")
 
@@ -89,6 +89,7 @@ class LLMClient:
         max_tokens: int = DEFAULT_MAX_TOKENS,
         use_cache: bool = True,
         degrade_on_error: bool | None = None,
+        images: Sequence[ImagePart] = (),
     ) -> LLMResult[T]:
         """Ask the model for a JSON answer that validates against `schema`.
 
@@ -103,6 +104,7 @@ class LLMClient:
             max_tokens: Output cap (includes thinking tokens on Claude).
             use_cache: Read/write the disk cache.
             degrade_on_error: Return `fallback()` instead of raising; defaults to LLM_DEGRADE_ON_ERROR.
+            images: Images sent with the user message (vision); their hashes are part of the cache key.
         """
         model = model or self.settings.llm_model
         effort = self.settings.llm_effort or effort
@@ -124,7 +126,13 @@ class LLMClient:
             return self._finish(LLMResult(output=offline_answer(), meta=meta("mock")))
 
         key = cache_key(
-            provider=self.provider_name, model=model, system=system, user=user, schema=schema, effort=effort
+            provider=self.provider_name,
+            model=model,
+            system=system,
+            user=user,
+            schema=schema,
+            effort=effort,
+            images=[(image.sha256, image.label) for image in images],
         )
         if use_cache and (entry := self.cache.get(key)) is not None:
             try:
@@ -135,7 +143,13 @@ class LLMClient:
                 return self._finish(LLMResult(output=output, meta=meta("cache", **entry.get("usage", {}))))
 
         request = CompletionRequest(
-            system=system, user=user, schema=schema, model=model, max_tokens=max_tokens, effort=effort
+            system=system,
+            user=user,
+            schema=schema,
+            model=model,
+            max_tokens=max_tokens,
+            effort=effort,
+            images=tuple(images),
         )
         try:
             output, completion, attempts = await self._complete_with_retries(request, schema)
@@ -153,7 +167,9 @@ class LLMClient:
             "output_tokens": completion.output_tokens,
             "cache_read_tokens": completion.cache_read_tokens,
             "cache_write_tokens": completion.cache_write_tokens,
-            "cost_usd": estimate_cost(
+            "cost_usd": completion.cost_usd
+            if completion.cost_usd is not None
+            else estimate_cost(
                 completion.model,
                 input_tokens=completion.input_tokens,
                 output_tokens=completion.output_tokens,
@@ -303,6 +319,7 @@ async def structured[T: BaseModel](
     max_tokens: int = DEFAULT_MAX_TOKENS,
     use_cache: bool = True,
     degrade_on_error: bool | None = None,
+    images: Sequence[ImagePart] = (),
 ) -> LLMResult[T]:
     """Shortcut for `get_llm().structured(...)` — see `LLMClient.structured` for arguments."""
     return await get_llm().structured(
@@ -315,4 +332,5 @@ async def structured[T: BaseModel](
         max_tokens=max_tokens,
         use_cache=use_cache,
         degrade_on_error=degrade_on_error,
+        images=images,
     )

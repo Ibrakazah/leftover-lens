@@ -14,10 +14,11 @@ from app.llm.errors import (
     LLMRefusalError,
     LLMTransientError,
 )
-from app.llm.types import CallMeta, LLMResult, Source, UsageTotals
+from app.llm.types import CallMeta, ImagePart, LLMResult, Source, UsageTotals
 
 __all__ = [
     "CallMeta",
+    "ImagePart",
     "LLMClient",
     "LLMConfigError",
     "LLMError",

@@ -1,0 +1,70 @@
+{
+  "scan_id": "fixture0001",
+  "day": "2024-07-17",
+  "mode": "reference",
+  "image_quality": "ok",
+  "dishes": [
+    {
+      "dish_id": "2024-07-17:first",
+      "course": "first",
+      "name": "Pasta with vegetables",
+      "present": true,
+      "percent_left": 2.64,
+      "grams_left": 6.0,
+      "confidence": 0.0,
+      "needs_review": true,
+      "evidence": "Mock mode: typical leftover for this course, not a real estimate."
+    },
+    {
+      "dish_id": "2024-07-17:second",
+      "course": "second",
+      "name": "Chicken upper thigh",
+      "present": true,
+      "percent_left": 2.94,
+      "grams_left": 3.5,
+      "confidence": 0.0,
+      "needs_review": true,
+      "evidence": "Mock mode: typical leftover for this course, not a real estimate."
+    },
+    {
+      "dish_id": "2024-07-17:side",
+      "course": "side",
+      "name": "Side of the day",
+      "present": true,
+      "percent_left": 6.67,
+      "grams_left": 3.7,
+      "confidence": 0.0,
+      "needs_review": true,
+      "evidence": "Mock mode: typical leftover for this course, not a real estimate."
+    },
+    {
+      "dish_id": "2024-07-17:bread",
+      "course": "bread",
+      "name": "Bread roll",
+      "present": true,
+      "percent_left": 0.0,
+      "grams_left": 0.0,
+      "confidence": 0.0,
+      "needs_review": true,
+      "evidence": "Mock mode: typical leftover for this course, not a real estimate."
+    }
+  ],
+  "unknown_items": [],
+  "meta": {
+    "source": "mock",
+    "provider": "openai_compat",
+    "model": "anthropic/claude-haiku-5.5",
+    "latency_ms": 1.22,
+    "attempts": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0,
+    "cost_usd": null,
+    "error": null
+  },
+  "warnings": [
+    "Mock mode: typical leftovers per course, not a real estimate."
+  ],
+  "tray_id": null
+}
