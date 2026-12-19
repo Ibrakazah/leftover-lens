@@ -2,7 +2,7 @@
 
 To add a task, subclass `Task`, decorate it with `@register` and drop the module into
 `app/tasks/` — it is auto-imported, gets `/v1/tasks/<name>` (+ `/batch`) routes, shows up
-in the playground and can be evaluated with `evals/run_eval.py --task <name>`.
+in the template playground. (Leftover Lens registers no text task; its evaluation is `evals/flic_eval.py`.)
 """
 
 from __future__ import annotations
