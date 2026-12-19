@@ -60,10 +60,19 @@ def test_portion_branch_and_recommendation() -> None:
     assert s.diagnosis == "portion"
     assert s.new_portion_g == 125.0  # eaten 126 g, rounded to 5
     assert s.recommendation == (
-        "Cut the portion from 180 g to 125 g: 3 of 4 students would still finish it. Offer seconds on request."
+        "Cut the portion from 180 g to 125 g: 3 of 4 students ate no more than 125 g. Offer seconds on request."
     )
-    assert s.saving_g_per_day == pytest.approx((180 - 125) * 20)
-    assert s.saving_money_per_month == pytest.approx((180 - 125) * 20 / 1000 * 3.0 * 22)
+    # Each student ate 126 g: with a 125 g portion they finish it, so the waste drops by 180 - 126 = 54 g, not 55.
+    assert s.saving_g_per_day == pytest.approx((180 - 126) * 20)
+    assert s.saving_money_per_month == pytest.approx((180 - 126) * 20 / 1000 * 3.0 * 22)
+
+
+def test_portion_saving_counts_only_the_food_that_was_left() -> None:
+    # 10 students eat 50 g of 100 g, 2 eat everything: P75 of eaten = 50 -> cut to 50 g. The 10 now waste
+    # nothing (saving 50 g each); the 2 who ate 100 g wasted nothing before, so they save nothing.
+    s = stats(make_dish(portion=100.0), [50.0] * 10 + [0.0] * 2)
+    assert s.diagnosis == "portion" and s.new_portion_g == 50.0
+    assert s.saving_g_per_day == pytest.approx(10 * 50)
 
 
 def test_preference_branch() -> None:
@@ -172,7 +181,7 @@ def test_percent_over_100_not_clipped_in_mean_but_clipped_in_eaten() -> None:
     assert s2.diagnosis == "portion"
     assert s2.mean_left_pct == pytest.approx(1200 / 11)
     assert s2.new_portion_g == 50.0
-    assert s2.saving_g_per_day == pytest.approx(50 * 11)
+    assert s2.saving_g_per_day == pytest.approx(50 * 8)  # the 3 who ate everything wasted nothing to save
 
 
 def test_histogram_bins() -> None:
@@ -224,15 +233,28 @@ def test_build_dashboard_tiny_example() -> None:
     t = dash.totals
     assert dash.days == [DAY]
     assert t.n_days == 1 and t.n_trays == 3
-    assert t.served_g == 600.0
-    assert t.waste_g == pytest.approx(270.0)
-    assert t.waste_share == pytest.approx(0.45)
-    assert t.waste_g_per_tray == pytest.approx(90.0)
-    assert t.money_per_month == pytest.approx(270 / 1000 * 3.0 * 22)
+    # Tray _9's flagged second counts as the mean of the reviewed seconds: 110 g left of 200 g served.
+    assert t.served_g == pytest.approx(200 + 600)
+    assert t.waste_g == pytest.approx(50 + 330)
+    assert t.waste_share == pytest.approx(380 / 800)
+    assert t.waste_g_per_tray == pytest.approx(380 / 3)
+    assert t.money_per_month == pytest.approx(380 / 1000 * 3.0 * 22)
     assert t.cost_per_kg == 3.0
     assert dash.daily[0].n_trays == 3 and dash.daily[0].split == "dev"
+    assert dash.daily[0].waste_g == pytest.approx(380)
     assert [s.dish_id for s in dash.dishes] == [d2.dish_id, d1.dish_id]  # sorted by waste_g
+    assert dash.dishes[0].n_present == 2  # the dish statistics use reviewed estimates only
     assert dash.note is not None and dash.note.startswith("1 dish estimate") and '"needs review"' in dash.note
+    assert "left out of the totals" not in dash.note
+
+
+def test_build_dashboard_dish_day_without_reviewed_estimates() -> None:
+    d1, d2 = make_dish("first", 100.0), make_dish("second", 200.0)
+    menu = DayMenu(day=DAY, split="dev", dishes=[d1, d2])
+    obs = [*make_obs(d1, [50.0, 0.0], served=100.0), *make_obs(d2, [10.0, 100.0], served=200.0, needs_review=True)]
+    dash = build_dashboard("flic_model", {DAY: menu}, obs, 3.0)
+    assert dash.totals.waste_g == pytest.approx(50.0) and dash.totals.served_g == pytest.approx(200.0)
+    assert dash.note is not None and "1 dish-day(s) had no reviewed estimate" in dash.note
 
 
 def test_build_dashboard_served_fallback_to_portion() -> None:

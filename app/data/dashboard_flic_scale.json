@@ -437,10 +437,10 @@
     1
    ],
    "diagnosis": "portion",
-   "recommendation": "Cut the portion from 118 g to 95 g: 3 of 4 students would still finish it. Offer seconds on request.",
+   "recommendation": "Cut the portion from 118 g to 95 g: 3 of 4 students ate no more than 95 g. Offer seconds on request.",
    "new_portion_g": 95.0,
-   "saving_g_per_day": 483.0,
-   "saving_money_per_month": 31.877999999999997,
+   "saving_g_per_day": 424.0836,
+   "saving_money_per_month": 27.989517600000003,
    "scale_diagnosis": null,
    "scale_mean_left_pct": null
   },
@@ -932,10 +932,10 @@
     3
    ],
    "diagnosis": "portion",
-   "recommendation": "Cut the portion from 56 g to 50 g: 3 of 4 students would still finish it. Offer seconds on request.",
+   "recommendation": "Cut the portion from 56 g to 50 g: 3 of 4 students ate no more than 50 g. Offer seconds on request.",
    "new_portion_g": 50.0,
-   "saving_g_per_day": 102.0,
-   "saving_money_per_month": 6.732,
+   "saving_g_per_day": 79.9128,
+   "saving_money_per_month": 5.2742448,
    "scale_diagnosis": null,
    "scale_mean_left_pct": null
   },
@@ -1130,10 +1130,10 @@
     0
    ],
    "diagnosis": "portion",
-   "recommendation": "Cut the portion from 114 g to 105 g: 3 of 4 students would still finish it. Offer seconds on request.",
+   "recommendation": "Cut the portion from 114 g to 105 g: 3 of 4 students ate no more than 105 g. Offer seconds on request.",
    "new_portion_g": 105.0,
-   "saving_g_per_day": 102.0,
-   "saving_money_per_month": 6.732,
+   "saving_g_per_day": 80.49635,
+   "saving_money_per_month": 5.312759100000001,
    "scale_diagnosis": null,
    "scale_mean_left_pct": null
   },
@@ -1163,10 +1163,10 @@
     0
    ],
    "diagnosis": "portion",
-   "recommendation": "Cut the portion from 96 g to 90 g: 3 of 4 students would still finish it. Offer seconds on request.",
+   "recommendation": "Cut the portion from 96 g to 90 g: 3 of 4 students ate no more than 90 g. Offer seconds on request.",
    "new_portion_g": 90.0,
-   "saving_g_per_day": 66.0,
-   "saving_money_per_month": 4.356,
+   "saving_g_per_day": 60.959199999999996,
+   "saving_money_per_month": 4.0233072,
    "scale_diagnosis": null,
    "scale_mean_left_pct": null
   },

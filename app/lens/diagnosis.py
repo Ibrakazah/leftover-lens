@@ -128,16 +128,18 @@ def dish_day_stats(
         )
         if dish.portion_g - cut_to >= PORTION_ROUNDING_G:
             new_portion = cut_to
-            saving_g = (dish.portion_g - cut_to) * n
+            # A student who ate e grams wasted P - e; with the cut portion C they waste C - e, or nothing if
+            # they ate more than C (they finish the plate). So each tray saves min(P - C, P - e).
+            saving_g = sum(min(dish.portion_g - cut_to, dish.portion_g - e) for e in eaten)
             recommendation = (
                 "Offer half rolls, or bread on request."
                 if is_bread
                 else f"Cut the portion from {_grams(dish.portion_g)} g to {_grams(cut_to)} g: "
-                "3 of 4 students would still finish it. Offer seconds on request."
+                f"3 of 4 students ate no more than {_grams(cut_to)} g. Offer seconds on request."
             )
         else:
             # P75 of eaten is within one rounding step of the portion: at least a quarter of the students
-            # finish the whole plate, so "cut from 186 g to 185 g" would be noise, not advice. A smaller
+            # finish (almost) the whole plate, so "cut from 186 g to 185 g" would be noise, not advice. A smaller
             # portion on request helps, but what it saves depends on uptake, so no saving is claimed.
             recommendation = (
                 "Offer half rolls, or bread on request."
@@ -176,6 +178,26 @@ def _served_g(o: TrayDishObs, portion_by_dish: Mapping[str, float]) -> float:
     return portion_by_dish.get(o.dish_id, 0.0) if o.present else 0.0
 
 
+def _day_totals(day_obs: Sequence[TrayDishObs], portion_by_dish: Mapping[str, float]) -> tuple[float, float, int]:
+    """(served g, waste g, dish-days left out) of one day. A flagged (needs_review) estimate counts as the mean of
+    the reviewed estimates of the same dish that day, so the totals stay per tray: the tray total keeps every
+    tray. A dish with no reviewed estimate that day cannot be filled in and is left out."""
+    by_dish: dict[str, list[TrayDishObs]] = defaultdict(list)
+    for o in day_obs:
+        by_dish[o.dish_id].append(o)
+    served = waste = 0.0
+    left_out = 0
+    for dish_obs in by_dish.values():
+        reviewed = [o for o in dish_obs if not o.needs_review]
+        if not reviewed:
+            left_out += 1
+            continue
+        scale = len(dish_obs) / len(reviewed)
+        served += scale * sum(_served_g(o, portion_by_dish) for o in reviewed)
+        waste += scale * sum(o.grams_left for o in reviewed)
+    return served, waste, left_out
+
+
 def build_dashboard(
     source: DashboardSource,
     menus: Mapping[str, DayMenu],
@@ -183,7 +205,10 @@ def build_dashboard(
     cost_per_kg: float,
     cfg: DiagConfig | None = None,
 ) -> DashboardData:
-    """Dashboard data for the days present in `obs`; works for a single "live" day and for empty input."""
+    """Dashboard data for the days present in `obs`; works for a single "live" day and for empty input.
+
+    Dish statistics use reviewed estimates only. In the waste and served totals a flagged estimate counts as
+    the mean of the reviewed estimates of the same dish that day (see `_day_totals`)."""
     cfg = cfg or DiagConfig()
     by_day: dict[str, list[TrayDishObs]] = defaultdict(list)
     for o in obs:
@@ -197,16 +222,16 @@ def build_dashboard(
     served_total = 0.0
     waste_total = 0.0
     n_flagged = 0
+    n_left_out = 0
 
     for day in days:
         day_obs = by_day[day]
         menu = menus.get(day)
         split: Split = menu.split if menu else "live"
         n_trays = len({o.tray_id for o in day_obs})
-        reviewed = [o for o in day_obs if not o.needs_review]
-        n_flagged += len(day_obs) - len(reviewed)
-        served = sum(_served_g(o, portion_by_dish) for o in reviewed)
-        waste = sum(o.grams_left for o in reviewed)
+        n_flagged += sum(o.needs_review for o in day_obs)
+        served, waste, left_out = _day_totals(day_obs, portion_by_dish)
+        n_left_out += left_out
         daily.append(
             DayTotals(
                 day=day,
@@ -235,10 +260,15 @@ def build_dashboard(
         money_per_month=(waste_total / n_days) / 1000.0 * cost_per_kg * cfg.school_days_per_month if n_days else 0.0,
         cost_per_kg=cost_per_kg,
     )
-    note = (
-        f'{n_flagged} dish estimate(s) marked "needs review" are left out of the waste and served totals '
-        "and the dish statistics (their trays still count in the tray total)."
-        if n_flagged
-        else None
-    )
+    note = None
+    if n_flagged:
+        note = (
+            f'{n_flagged} dish estimate(s) marked "needs review" are left out of the dish statistics. In the waste '
+            "and served totals each counts as the mean of the reviewed estimates of the same dish that day."
+        )
+        if n_left_out:
+            note += (
+                f" {n_left_out} dish-day(s) had no reviewed estimate to go by and are left out of the totals, "
+                "so the waste per tray is understated."
+            )
     return DashboardData(source=source, days=days, totals=totals, daily=daily, dishes=dishes, note=note)

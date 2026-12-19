@@ -140,7 +140,7 @@ def main() -> None:
             waste_g_per_tray=28.3,
             histogram=[7, 3, 2, 2, 1, 1, 1, 1, 0, 2],
             diagnosis="portion",
-            recommendation="Cut the portion from 118 g to 95 g: 3 of 4 students would still finish it. "
+            recommendation="Cut the portion from 118 g to 95 g: 3 of 4 students ate no more than 95 g. "
             "Offer seconds on request.",
             new_portion_g=95.0,
             saving_g_per_day=460.0,

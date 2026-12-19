@@ -17,7 +17,7 @@ Totals: 24.6 kg wasted of 155.9 kg served (15.8%), 61 g per tray, about 74 USD p
 | 2024-06-28 | dev | side | Side of the day | 16 | 43.9 | 38 | preference | - | 555 |
 | 2024-06-28 | dev | bread | Bread roll | 13 | 0.0 | 0 | ok | - | - |
 | 2024-07-01 | dev | first | Whole pasta with zucchini | 12 | 47.1 | 42 | preference | - | 875 |
-| 2024-07-01 | dev | second | Roast pork | 12 | 30.7 | 0 | portion | 90 | 66 |
+| 2024-07-01 | dev | second | Roast pork | 12 | 30.7 | 0 | portion | 90 | 61 |
 | 2024-07-01 | dev | side | Side of the day | 12 | 39.6 | 25 | preference | - | 108 |
 | 2024-07-01 | dev | bread | Bread roll | 6 | 11.3 | 0 | insufficient_data | - | - |
 | 2024-07-02 | dev | first | Pasta with eggplant and tomatoes | 15 | 10.8 | 0 | ok | - | - |
@@ -36,7 +36,7 @@ Totals: 24.6 kg wasted of 155.9 kg served (15.8%), 61 g per tray, about 74 USD p
 | 2024-07-05 | dev | side | Side of the day | 12 | 18.6 | 0 | ok | - | - |
 | 2024-07-05 | dev | bread | Bread roll | 11 | 23.5 | 9 | portion | - | - |
 | 2024-07-08 | dev | first | Whole pasta with eggplant | 12 | 8.7 | 0 | ok | - | - |
-| 2024-07-08 | dev | second | Turkey bites with lemon | 12 | 25.4 | 8 | portion | 105 | 102 |
+| 2024-07-08 | dev | second | Turkey bites with lemon | 12 | 25.4 | 8 | portion | 105 | 80 |
 | 2024-07-08 | dev | side | Side of the day | 11 | 31.0 | 27 | preference | - | 135 |
 | 2024-07-08 | dev | bread | Bread roll | 8 | 0.0 | 0 | insufficient_data | - | - |
 | 2024-07-09 | dev | first | Pizza margherita | 12 | 10.5 | 0 | ok | - | - |
@@ -63,8 +63,8 @@ Totals: 24.6 kg wasted of 155.9 kg served (15.8%), 61 g per tray, about 74 USD p
 | 2024-07-16 | test | side | Side of the day | 15 | 17.3 | 0 | ok | - | - |
 | 2024-07-16 | test | bread | Bread roll | 20 | 17.1 | 10 | ok | - | - |
 | 2024-07-17 | test | first | Pasta with vegetables | 19 | 13.5 | 0 | ok | - | - |
-| 2024-07-17 | test | second | Chicken upper thigh | 21 | 33.0 | 5 | portion | 95 | 483 |
-| 2024-07-17 | test | side | Side of the day | 17 | 40.3 | 18 | portion | 50 | 102 |
+| 2024-07-17 | test | second | Chicken upper thigh | 21 | 33.0 | 5 | portion | 95 | 424 |
+| 2024-07-17 | test | side | Side of the day | 17 | 40.3 | 18 | portion | 50 | 80 |
 | 2024-07-17 | test | bread | Bread roll | 21 | 27.0 | 14 | portion | - | - |
 | 2024-07-18 | test | first | Pasta with tomato and peas | 23 | 4.5 | 0 | ok | - | - |
 | 2024-07-18 | test | second | Swiss chard and ricotta omelet | 22 | 21.8 | 14 | portion | - | - |

@@ -50,7 +50,7 @@
         2
       ],
       "diagnosis": "portion",
-      "recommendation": "Cut the portion from 118 g to 95 g: 3 of 4 students would still finish it. Offer seconds on request.",
+      "recommendation": "Cut the portion from 118 g to 95 g: 3 of 4 students ate no more than 95 g. Offer seconds on request.",
       "new_portion_g": 95.0,
       "saving_g_per_day": 460.0,
       "saving_money_per_month": 30.4,
