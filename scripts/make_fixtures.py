@@ -28,6 +28,7 @@ from app.lens.schemas import (
     DishDayMetrics,
     DishDayStats,
     ModeMetrics,
+    PublishedRow,
     SampleTray,
     SampleTruth,
     SamplingCurve,
@@ -221,6 +222,17 @@ def main() -> None:
             ),
             tournament=[
                 TournamentRow(model="anthropic/claude-haiku-5.5", n_trays=60, n_items=180, mae_g=13.0, failure_rate=0.0)
+            ],
+            published=[
+                PublishedRow(
+                    name="FLIC paper: pixel area, one calibration plate per dish",
+                    mae_g=11.47,
+                    zero_mae_g=18.54,
+                    skill_vs_zero=round(1 - 11.47 / 18.54, 3),
+                    n_items=1166,
+                    needs="automatic food segmentation, a human course label and one weighed calibration plate",
+                    note="All 22 days without shared plates; not the same items as ours.",
+                ),
             ],
             points=[
                 ScatterPoint(mode="reference", course="second", tray_id=f"{DAY}_1201", gt_g=30.0, pred_g=25.0),

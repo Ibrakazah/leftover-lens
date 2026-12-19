@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.llm import CallMeta
 
@@ -27,7 +27,16 @@ COURSES: tuple[Course, ...] = ("first", "second", "side", "bread", "other")
 # --- Menu -----------------------------------------------------------------------------------
 
 
-class Dish(BaseModel):
+class Contract(BaseModel):
+    """Base of our own JSON contracts: an unknown field is a bug (a typo), not data to drop silently.
+
+    Model answers (DishEstimate, TrayEstimate) stay lenient: a provider that ignores the strict schema may
+    add keys, and those are harmless."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class Dish(Contract):
     """One dish of the day."""
 
     dish_id: str = Field(description='"<day>:<course>" for FLIC, e.g. "2024-07-12:second".')
@@ -38,7 +47,7 @@ class Dish(BaseModel):
     cost_per_portion: float | None = Field(default=None, ge=0, description="Kitchen cost of one portion, USD.")
 
 
-class DayMenu(BaseModel):
+class DayMenu(Contract):
     """Menu of one day plus the reference tray photo used in `reference` mode."""
 
     day: str
@@ -53,7 +62,7 @@ class DayMenu(BaseModel):
     )
 
 
-class DayInfo(BaseModel):
+class DayInfo(Contract):
     """Row of GET /api/days."""
 
     day: str
@@ -88,7 +97,7 @@ class TrayEstimate(BaseModel):
 # --- Observations and scan results ----------------------------------------------------------
 
 
-class TrayDishObs(BaseModel):
+class TrayDishObs(Contract):
     """One dish on one tray, measured by the scale (FLIC ground truth) or estimated by the model."""
 
     tray_id: str
@@ -102,7 +111,7 @@ class TrayDishObs(BaseModel):
     needs_review: bool = False
 
 
-class DishResult(BaseModel):
+class DishResult(Contract):
     """One dish of a scan after postprocessing."""
 
     dish_id: str
@@ -116,7 +125,7 @@ class DishResult(BaseModel):
     evidence: str
 
 
-class ScanResult(BaseModel):
+class ScanResult(Contract):
     """Answer of POST /api/scan and POST /api/samples/{tray_id}/scan."""
 
     scan_id: str
@@ -130,14 +139,14 @@ class ScanResult(BaseModel):
     tray_id: str | None = Field(default=None, description="FLIC tray id for samples.")
 
 
-class SampleTruth(BaseModel):
+class SampleTruth(Contract):
     dish_id: str
     course: Course
     served_g: float
     grams_left: float
 
 
-class SampleTray(BaseModel):
+class SampleTray(Contract):
     """Row of GET /api/samples: a FLIC test tray the station can 'scan' instantly and for free."""
 
     tray_id: str
@@ -150,7 +159,7 @@ class SampleTray(BaseModel):
 # --- Dashboard ------------------------------------------------------------------------------
 
 
-class DishDayStats(BaseModel):
+class DishDayStats(Contract):
     dish_id: str
     day: str
     split: Split
@@ -173,7 +182,7 @@ class DishDayStats(BaseModel):
     scale_mean_left_pct: float | None = None
 
 
-class WasteTotals(BaseModel):
+class WasteTotals(Contract):
     n_days: int
     n_trays: int
     served_g: float
@@ -184,7 +193,7 @@ class WasteTotals(BaseModel):
     cost_per_kg: float = Field(description="Assumption from config (FLIC has no prices).")
 
 
-class DayTotals(BaseModel):
+class DayTotals(Contract):
     day: str
     split: Split
     n_trays: int
@@ -193,7 +202,7 @@ class DayTotals(BaseModel):
     waste_share: float
 
 
-class DashboardData(BaseModel):
+class DashboardData(Contract):
     source: DashboardSource
     days: list[str]
     totals: WasteTotals
@@ -205,14 +214,14 @@ class DashboardData(BaseModel):
 # --- Accuracy -------------------------------------------------------------------------------
 
 
-class CourseMetrics(BaseModel):
+class CourseMetrics(Contract):
     n_items: int
     mae_g: float
     mae_pct: float
     bias_g: float
 
 
-class ModeMetrics(BaseModel):
+class ModeMetrics(Contract):
     n_trays: int
     n_items: int
     failure_rate: float = Field(description="Trays whose call failed; they are not in the MAE.")
@@ -232,7 +241,7 @@ class ModeMetrics(BaseModel):
     latency_p50_ms: float | None = Field(default=None, description="Live calls only.")
 
 
-class BaselineRow(BaseModel):
+class BaselineRow(Contract):
     name: str
     description: str
     mae_g: float
@@ -242,7 +251,7 @@ class BaselineRow(BaseModel):
     note: str | None = None
 
 
-class DishDayMetrics(BaseModel):
+class DishDayMetrics(Contract):
     n_dish_days: int
     n_labeled: int = Field(description="Dish-days with n >= 10 on both sides.")
     mean_left_err_g_per_tray: float = Field(description="MAE of the dish-day mean waste, grams per tray.")
@@ -252,7 +261,7 @@ class DishDayMetrics(BaseModel):
     confusion: dict[str, dict[str, int]] = Field(description="scale diagnosis -> model diagnosis -> count.")
 
 
-class SamplingPoint(BaseModel):
+class SamplingPoint(Contract):
     k: int = Field(description="Trays photographed per dish-day.")
     mean_abs_err_g_per_tray: float
     p90_abs_err_g_per_tray: float
@@ -260,7 +269,7 @@ class SamplingPoint(BaseModel):
     n_dish_days: int
 
 
-class SamplingCurve(BaseModel):
+class SamplingCurve(Contract):
     """How the dish-day mean waste error shrinks with the number of trays photographed (scale only)."""
 
     points: list[SamplingPoint]
@@ -269,7 +278,7 @@ class SamplingCurve(BaseModel):
     conclusion: str
 
 
-class TournamentRow(BaseModel):
+class TournamentRow(Contract):
     model: str
     n_trays: int
     n_items: int
@@ -283,20 +292,20 @@ class TournamentRow(BaseModel):
     note: str | None = None
 
 
-class OwnPlatesMode(BaseModel):
+class OwnPlatesMode(Contract):
     n_items: int
     mae_g: float
     mae_pct: float
 
 
-class OwnPlatesMetrics(BaseModel):
+class OwnPlatesMetrics(Contract):
     n_trays: int
     n_items: int
     modes: dict[str, OwnPlatesMode]
     note: str | None = None
 
 
-class ScatterPoint(BaseModel):
+class ScatterPoint(Contract):
     mode: str
     course: Course
     tray_id: str
@@ -304,7 +313,20 @@ class ScatterPoint(BaseModel):
     pred_g: float
 
 
-class AccuracyReport(BaseModel):
+class PublishedRow(Contract):
+    """A number from elsewhere (the FLIC paper, or our own run on a matched subset), shown apart from our
+    baselines because the item set or the inputs differ. Compare skill over "predict 0", not raw grams."""
+
+    name: str
+    mae_g: float
+    zero_mae_g: float | None = Field(default=None, description="MAE of predicting 0 g on the same items.")
+    skill_vs_zero: float | None = None
+    n_items: int | None = None
+    needs: str = Field(description="What the method needs at serving/scoring time, in plain words.")
+    note: str | None = None
+
+
+class AccuracyReport(Contract):
     model: str
     prompt_version: str
     split: Literal["test"]
@@ -316,4 +338,7 @@ class AccuracyReport(BaseModel):
     sampling: SamplingCurve | None = None
     tournament: list[TournamentRow] = Field(default_factory=list)
     own_plates: OwnPlatesMetrics | None = None
+    published: list[PublishedRow] = Field(
+        default_factory=list, description="The FLIC paper's method and our matched-subset numbers."
+    )
     points: list[ScatterPoint] = Field(default_factory=list)

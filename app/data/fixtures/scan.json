@@ -9,33 +9,33 @@
       "course": "first",
       "name": "Pasta with vegetables",
       "present": true,
-      "percent_left": 2.64,
-      "grams_left": 6.0,
+      "percent_left": 3.0,
+      "grams_left": 6.9,
       "confidence": 0.0,
       "needs_review": true,
-      "evidence": "Mock mode: typical leftover for this course, not a real estimate."
+      "evidence": "No model answer: typical leftover for this course (FLIC dev median)."
     },
     {
       "dish_id": "2024-07-17:second",
       "course": "second",
       "name": "Chicken upper thigh",
       "present": true,
-      "percent_left": 2.94,
+      "percent_left": 3.0,
       "grams_left": 3.5,
       "confidence": 0.0,
       "needs_review": true,
-      "evidence": "Mock mode: typical leftover for this course, not a real estimate."
+      "evidence": "No model answer: typical leftover for this course (FLIC dev median)."
     },
     {
       "dish_id": "2024-07-17:side",
       "course": "side",
       "name": "Side of the day",
       "present": true,
-      "percent_left": 6.67,
-      "grams_left": 3.7,
+      "percent_left": 7.0,
+      "grams_left": 3.9,
       "confidence": 0.0,
       "needs_review": true,
-      "evidence": "Mock mode: typical leftover for this course, not a real estimate."
+      "evidence": "No model answer: typical leftover for this course (FLIC dev median)."
     },
     {
       "dish_id": "2024-07-17:bread",
@@ -46,7 +46,7 @@
       "grams_left": 0.0,
       "confidence": 0.0,
       "needs_review": true,
-      "evidence": "Mock mode: typical leftover for this course, not a real estimate."
+      "evidence": "No model answer: typical leftover for this course (FLIC dev median)."
     }
   ],
   "unknown_items": [],
@@ -54,7 +54,7 @@
     "source": "mock",
     "provider": "openai_compat",
     "model": "anthropic/claude-haiku-5.5",
-    "latency_ms": 1.22,
+    "latency_ms": 0.05,
     "attempts": 0,
     "input_tokens": 0,
     "output_tokens": 0,

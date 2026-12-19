@@ -274,6 +274,17 @@
     }
   ],
   "own_plates": null,
+  "published": [
+    {
+      "name": "FLIC paper: pixel area, one calibration plate per dish",
+      "mae_g": 11.47,
+      "zero_mae_g": 18.54,
+      "skill_vs_zero": 0.381,
+      "n_items": 1166,
+      "needs": "automatic food segmentation, a human course label and one weighed calibration plate",
+      "note": "All 22 days without shared plates; not the same items as ours."
+    }
+  ],
   "points": [
     {
       "mode": "reference",
