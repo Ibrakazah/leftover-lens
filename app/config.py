@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     openai_compat_json_schema: bool = Field(
         default=True, description="Send response_format=json_schema (disable for servers that reject it)."
     )
+    openai_compat_openrouter_extras: bool | None = Field(
+        default=None,
+        description="OpenRouter body fields (provider.require_parameters, usage.include, reasoning.effort); "
+        "empty = only when OPENAI_COMPAT_BASE_URL is on openrouter.ai.",
+    )
 
     # --- Behaviour ------------------------------------------------------------
     llm_mock: bool = Field(default=False, description="Force mock mode even if a key is set.")

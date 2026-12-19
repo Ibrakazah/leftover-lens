@@ -64,7 +64,13 @@ class CallMeta(BaseModel):
     output_tokens: int = 0
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
-    cost_usd: float | None = Field(default=None, description="Rough estimate; None if model price is unknown.")
+    cost_usd: float | None = Field(
+        default=None,
+        description=(
+            "Provider-reported cost (OpenRouter usage.cost), including retried unusable answers; "
+            "else a price-table estimate; None if unknown."
+        ),
+    )
     error: str | None = Field(default=None, description="Why the heuristic was used (source=fallback).")
 
 

@@ -152,7 +152,7 @@ class LLMClient:
             images=tuple(images),
         )
         try:
-            output, completion, attempts = await self._complete_with_retries(request, schema)
+            output, completion, attempts, wasted_usd = await self._complete_with_retries(request, schema)
         except LLMError as exc:
             degrade = self.settings.llm_degrade_on_error if degrade_on_error is None else degrade_on_error
             if not degrade:
@@ -167,15 +167,8 @@ class LLMClient:
             "output_tokens": completion.output_tokens,
             "cache_read_tokens": completion.cache_read_tokens,
             "cache_write_tokens": completion.cache_write_tokens,
-            "cost_usd": completion.cost_usd
-            if completion.cost_usd is not None
-            else estimate_cost(
-                completion.model,
-                input_tokens=completion.input_tokens,
-                output_tokens=completion.output_tokens,
-                cache_read_tokens=completion.cache_read_tokens,
-                cache_write_tokens=completion.cache_write_tokens,
-            ),
+            # Earlier attempts whose answers were unusable were billed too.
+            "cost_usd": None if (cost := completion_cost(completion)) is None else cost + wasted_usd,
         }
         if use_cache:
             self.cache.set(key, {"output": output.model_dump(mode="json"), "usage": usage})
@@ -183,14 +176,24 @@ class LLMClient:
 
     async def _complete_with_retries[T: BaseModel](
         self, request: CompletionRequest, schema: type[T]
-    ) -> tuple[T, Completion, int]:
+    ) -> tuple[T, Completion, int, float]:
+        """Parsed output, last completion, attempts made, and the known cost of earlier billed attempts.
+
+        An attempt that was answered but unusable (invalid JSON, truncated, refused) is still billed. Its
+        cost is added up; if every attempt fails, the total travels on the raised error as `cost_usd`.
+        """
         max_attempts = self.settings.llm_max_retries + 1
+        wasted_usd = 0.0
         for attempt in range(1, max_attempts + 1):
+            completion: Completion | None = None
             try:
                 completion = await self.provider.complete(request)
-                return parse_output(completion.text, schema), completion, attempt
+                return parse_output(completion.text, schema), completion, attempt, wasted_usd
             except LLMError as exc:
+                billed = completion_cost(completion) if completion is not None else exc.cost_usd
+                wasted_usd += billed or 0.0
                 if not exc.retryable or attempt == max_attempts:
+                    exc.cost_usd = wasted_usd if wasted_usd > 0 else exc.cost_usd
                     raise
                 delay = exc.retry_after or min(_BACKOFF_BASE_S * 2 ** (attempt - 1), _BACKOFF_MAX_S)
                 delay += random.uniform(0, delay / 4)  # jitter: batch requests don't retry in lockstep
@@ -209,6 +212,19 @@ class LLMClient:
         return result
 
 
+def completion_cost(completion: Completion) -> float | None:
+    """Cost the provider reported, else an estimate from the price table (None for unknown models)."""
+    if completion.cost_usd is not None:
+        return completion.cost_usd
+    return estimate_cost(
+        completion.model,
+        input_tokens=completion.input_tokens,
+        output_tokens=completion.output_tokens,
+        cache_read_tokens=completion.cache_read_tokens,
+        cache_write_tokens=completion.cache_write_tokens,
+    )
+
+
 def _build_provider(settings: Settings) -> Provider:
     api_key = settings.api_key
     if api_key is None:
@@ -222,6 +238,7 @@ def _build_provider(settings: Settings) -> Provider:
         api_key=api_key,
         timeout_s=settings.llm_timeout_s,
         json_schema=settings.openai_compat_json_schema,
+        openrouter=settings.openai_compat_openrouter_extras,
     )
 
 

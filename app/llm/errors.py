@@ -13,6 +13,8 @@ class LLMError(Exception):
         if retryable is not None:
             self.retryable = retryable
         self.retry_after = retry_after
+        self.cost_usd: float | None = None
+        """Known cost of the attempts that were answered (and so billed) before this error, if any."""
 
 
 class LLMTransientError(LLMError):

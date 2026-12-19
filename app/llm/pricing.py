@@ -1,7 +1,9 @@
-"""Rough cost estimates (USD per 1M tokens). Update the table if prices change.
+"""Rough cost estimates (USD per 1M tokens), used only when the provider does not report the cost.
 
-Source: Anthropic public pricing (cached 2026-10). Unknown models return None, so reports
-show "n/a" instead of a made-up number. Prompt-cache multipliers: write 1.25x, read 0.1x.
+OpenRouter answers carry the real cost (`usage.cost`), which always wins (see `LLMClient`).
+Sources: Anthropic public pricing (cached 2026-10) and the OpenRouter catalog (2026-12-19).
+Unknown models return None, so reports show "n/a" instead of a made-up number.
+Prompt-cache multipliers (Anthropic): write 1.25x, read 0.1x.
 """
 
 from __future__ import annotations
@@ -16,15 +18,25 @@ class Price:
     output_per_mtok: float
 
 
+FREE = Price(0.0, 0.0)
+FREE_SUFFIX = ":free"
+"""OpenRouter's free variants, e.g. "nvidia/nemotron-3.5-super-vl:free", cost nothing."""
+
+# Keys are `_normalize()`d ids: the OpenRouter slug "anthropic/claude-opus-5.5" becomes "claude-opus-5-5".
+# Other OpenRouter variants (":batch", ":nitro", ...) are not listed on purpose: unknown -> None.
 PRICES: dict[str, Price] = {
     "claude-fable-5-1": Price(10.00, 50.00),
-    "claude-opus-5-5": Price(4.00, 20.00),
+    "claude-opus-5-5": Price(4.00, 20.00),  # also anthropic/claude-opus-5.5 on OpenRouter
     "claude-opus-5": Price(5.00, 25.00),
     "claude-sonnet-5-5": Price(2.00, 10.00),
     "claude-sonnet-5": Price(2.00, 10.00),
     "claude-sonnet-4-6": Price(3.00, 15.00),
-    "claude-haiku-5-5": Price(0.10, 0.50),  # prompts <= 100K tokens
+    "claude-haiku-5-5": Price(0.10, 0.50),  # prompts <= 100K tokens; also anthropic/claude-haiku-5.5
     "claude-haiku-4-5": Price(1.00, 5.00),
+    # OpenRouter vision models of the tournament
+    "gemini-4-argon": Price(4.00, 20.00),  # google/gemini-4-argon
+    "gpt-6-2-sol": Price(2.00, 10.00),  # openai/gpt-6.2-sol
+    "gemini-helium": Price(1.50, 7.50),  # google/gemini-helium
 }
 
 CACHE_WRITE_MULTIPLIER = 1.25
@@ -38,7 +50,10 @@ def _normalize(model: str) -> str:
 
 
 def price_for(model: str) -> Price | None:
-    return PRICES.get(_normalize(model))
+    name = _normalize(model)
+    if name.endswith(FREE_SUFFIX):
+        return FREE
+    return PRICES.get(name)
 
 
 def estimate_cost(
