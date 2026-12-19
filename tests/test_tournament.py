@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -41,11 +42,58 @@ def test_a_model_with_many_failures_or_few_trays_cannot_win() -> None:
     assert "flaky" in why and "partial" in why
 
 
-def test_unpriced_models_only_win_when_nothing_is_priced() -> None:
-    rows = [row("free", 10.0, None), row("paid", 10.5, 0.01)]
-    assert pick_winner(rows, margin_g=2.0, max_failure_rate=0.1)[0].model == "paid"  # type: ignore[union-attr]
-    rows = [row("a", 10.0, None), row("b", 11.0, None)]
-    assert pick_winner(rows, margin_g=2.0, max_failure_rate=0.1)[0].model == "a"  # type: ignore[union-attr]
+def test_an_unpriced_model_within_the_margin_blocks_the_pick() -> None:
+    # "free" may be the cheapest or the dearest: dropping it silently would crown "paid" on no evidence.
+    winner, why = pick_winner([row("free", 10.0, None), row("paid", 10.5, 0.01)], margin_g=2.0, max_failure_rate=0.1)
+    assert winner is None and "free" in why and "no known price" in why
+    winner, why = pick_winner([row("paid", 10.0, 0.01), row("free", 13.0, None)], margin_g=2.0, max_failure_rate=0.1)
+    assert winner is not None and winner.model == "paid"  # outside the margin: its price does not matter
+
+
+def _run_folder(tmp_path: Path, metrics: dict[str, object], lines: Sequence[object]) -> None:
+    folder = tmp_path / "run-c"
+    folder.mkdir()
+    (folder / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+    (folder / "predictions.jsonl").write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
+
+
+def _line(status: str, source: str, cost: float | None, mode: str = "reference") -> dict[str, object]:
+    return {"mode": mode, "status": status, "scan": {"meta": {"source": source, "cost_usd": cost}}}
+
+
+def test_cache_hits_are_priced_at_their_original_cost(tmp_path: Path) -> None:
+    metrics = {
+        "calls": {"planned": 3, "ok": 2, "failed": 1, "skipped": 0},
+        "spend_usd": 0.0,  # everything came from the cache: nothing spent now
+        "modes": {
+            "reference": {
+                "n_trays": 2,
+                "n_items": 6,
+                "mae_g": 9.0,
+                "mae_g_ci": [8.0, 10.0],
+                "skill_vs_zero": 0.3,
+                "mae_g_big": 20.0,
+                "failure_rate": 0.33,
+                "cost_per_tray_usd": None,
+                "latency_p50_ms": None,
+            }
+        },
+    }
+    _run_folder(tmp_path, metrics, [_line("ok", "cache", 0.004), _line("ok", "cache", 0.006), {"scan": None}])
+    s = summarize_run("m", "run-c", "reference", runs_dir=tmp_path)
+    assert s.cost_per_tray_usd == pytest.approx(0.005)
+
+
+def test_billed_failures_are_in_the_price_and_unknown_costs_unprice_it(tmp_path: Path) -> None:
+    metrics = {"calls": {"planned": 3, "ok": 2, "failed": 1}, "spend_usd": 0.03, "modes": {}}
+    lines = [_line("ok", "llm", 0.01), _line("ok", "llm", 0.01), {"mode": "reference", "status": "failed"}]
+    _run_folder(tmp_path, metrics, lines)
+    assert summarize_run("m", "run-c", "reference", runs_dir=tmp_path).cost_per_tray_usd == pytest.approx(0.015)
+    folder = tmp_path / "run-c"
+    lines = [_line("ok", "llm", 0.01), _line("ok", "cache", None)]
+    (folder / "predictions.jsonl").write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
+    s = summarize_run("m", "run-c", "reference", runs_dir=tmp_path)
+    assert s.cost_per_tray_usd is None and "price unknown" in s.note
 
 
 def test_no_scores_means_no_winner() -> None:

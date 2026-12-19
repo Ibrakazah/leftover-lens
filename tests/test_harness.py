@@ -406,3 +406,99 @@ def test_dev60_allocation_is_proportional_with_a_floor() -> None:
     assert allocate(counts, 30, 4) == alloc  # deterministic
     with pytest.raises(ValueError):
         allocate(counts, 15, 4)  # 5 days x 4 > 15
+
+
+def test_a_dish_without_an_answer_makes_the_call_a_failure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # postprocess fills a dish the model skipped with the course prior: that is not the model's estimate.
+    world = make_world(tmp_path, n=2)
+    side = next(d for d in world.menu.dishes if d.course == "side")
+    answer = json.loads(answer_json(world.menu))
+    answer["items"] = [item for item in answer["items"] if item["dish_id"] != side.dish_id]
+    use_provider(monkeypatch, tmp_path, FakeProvider(json.dumps(answer), cost=0.25))
+    result = run_eval(world)
+
+    assert [r.status for r in result.records] == ["failed", "failed"]
+    record = result.records[0]
+    assert record.error is not None and record.error.startswith("no answer for 1 dish(es)")
+    assert side.name in record.error
+    assert record.scan is not None and record.billed_usd == pytest.approx(0.25)
+    score = result.scores["reference"]
+    assert score.metrics is None and score.n_failed == 2
+    assert score.cost_usd == pytest.approx(0.5)  # billed, so still counted
+    assert [line["cost_usd"] for line in spend_lines(world)] == [0.25, 0.25]
+
+    empty = json.dumps({"image_quality": "ok", "items": [], "unknown_items": []})
+    use_provider(monkeypatch, tmp_path, FakeProvider(empty))
+    again = run_eval(world, replace(CONFIG, use_cache=False))
+    assert {r.status for r in again.records} == {"failed"}
+    assert all(r.error is not None and r.error.startswith("no answer for 4 dish(es)") for r in again.records)
+
+
+def test_cost_per_tray_includes_billed_failures(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    world = make_world(tmp_path, n=4)
+    good, bad = answer_json(world.menu), "not json at all"
+    use_provider(monkeypatch, tmp_path, FakeProvider(good, script=[bad, good, bad, good], cost=0.25))
+    result = run_eval(world)
+
+    assert [r.status for r in result.records] == ["failed", "ok", "failed", "ok"]
+    assert [r.billed_usd for r in result.records] == [0.25, None, 0.25, None]
+    score = result.scores["reference"]
+    assert score.cost_usd == pytest.approx(1.0)  # 2 good + 2 billed failures
+    m = score.metrics
+    assert m is not None and m.cost_per_tray_usd == pytest.approx(0.5)  # $1.00 for 2 scored trays
+    assert result.spend_usd == pytest.approx(1.0)
+
+
+def test_budget_stop_keeps_the_modes_of_a_tray_together(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    world = make_world(tmp_path, n=3)
+    use_provider(monkeypatch, tmp_path, FakeProvider(answer_json(world.menu), cost=0.4))
+    result = run_eval(world, replace(CONFIG, cli_mode="both", budget_usd=1.0))
+
+    by_tray: dict[str, set[str]] = {}
+    for record in result.records:
+        by_tray.setdefault(record.tray_id, set()).add(record.status)
+    assert [by_tray[c.tray_id] for c in world.cases] == [{"ok"}, {"ok"}, {"skipped"}]
+    assert result.stopped_by_budget
+    assert result.scores["reference"].tray_ids == result.scores["paired"].tray_ids
+
+
+def test_modes_on_different_trays_are_flagged(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    world = make_world(tmp_path, n=2)
+    good = answer_json(world.menu)
+    # Tray 0: reference ok, paired fails; tray 1: both ok.
+    use_provider(monkeypatch, tmp_path, FakeProvider(good, script=[good, "not json", good, good]))
+    result = run_eval(world, replace(CONFIG, cli_mode="both"))
+
+    assert len(result.scores["reference"].tray_ids) == 2 and len(result.scores["paired"].tray_ids) == 1
+    report = write_run(result, tmp_path / "reports") / "report.md"
+    assert "Modes scored on different trays" in report.read_text()
+    assert all("modes scored on different trays" in row for row in runs_rows(result))
+
+
+def test_grams_on_dishes_that_were_not_served_are_reported(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    world = make_world(tmp_path, n=2)  # tray 1 has no side dish
+    use_provider(monkeypatch, tmp_path, FakeProvider(answer_json(world.menu, percent=50)))
+    result = run_eval(world)
+
+    side = next(d for d in world.menu.dishes if d.course == "side")
+    score = result.scores["reference"]
+    assert (score.n_not_served, score.n_not_served_present) == (1, 1)
+    assert score.not_served_g == pytest.approx(0.5 * side.portion_g)
+    m = score.metrics
+    assert m is not None and m.n_items == 7  # the not-served side is in no MAE
+    report = (write_run(result, tmp_path / "reports") / "report.md").read_text()
+    assert "Dishes the scale says were not served" in report
+    assert f"{0.5 * side.portion_g:.0f} g predicted on 1 not-served dish(es)" in runs_rows(result)[0]
+
+
+def test_report_names_the_prompt_and_the_call_settings(tmp_path: Path) -> None:
+    from evals.flic_eval import prompt_fingerprint, render_report
+
+    world = make_world(tmp_path, n=1)
+    result = run_eval(world)  # mock mode
+    report = render_report(result)
+    fingerprint = prompt_fingerprint()
+    assert len(fingerprint) == 10 and fingerprint == prompt_fingerprint()
+    assert f"(sha256 {fingerprint})" in report
+    assert "effort low" in report and "max_tokens 4000" in report and "cache on" in report
+    assert f"({fingerprint})" in runs_rows(result)[0]

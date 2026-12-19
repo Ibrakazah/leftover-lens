@@ -107,7 +107,13 @@ def baselines(trays: Mapping[str, FlicTray], stats: CourseStats) -> list[Baselin
 def scored(items: Sequence[TruthItem], predict: Predictor) -> list[ScoredItem]:
     return [
         ScoredItem(
-            tray_id=i.tray_id, course=i.course, truth_g=i.left_g, pred_g=predict(i), portion_g=i.portion_g, big=i.big
+            tray_id=i.tray_id,
+            course=i.course,
+            truth_g=i.left_g,
+            pred_g=predict(i),
+            portion_g=i.portion_g,
+            big=i.big,
+            day=i.day,
         )
         for i in items
     ]
@@ -121,7 +127,7 @@ def baseline_rows(
     reps: int = BOOTSTRAP_REPS,
     seed: int = BOOTSTRAP_SEED,
 ) -> list[BaselineRow]:
-    """Every baseline on `items` (served dishes), with the same tray bootstrap as the model."""
+    """Every baseline on `items` (served dishes), with the same bootstrap (days, then trays) as the model."""
     return [
         baseline_row(b.name, b.description, scored(items, b.predict), note=b.note, reps=reps, seed=seed)
         for b in baselines(trays, stats)

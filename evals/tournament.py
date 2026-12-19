@@ -13,8 +13,10 @@ a known cost (an unpriced model would make the spend cap blind).
 Tournament: the passing models on the same trays (evals/datasets/dev60.json), reference mode, cheapest
 model first; each run may spend what is left of --budget-usd. Winner rule (docs/PLAN.md, B3): among the
 models that scored (nearly) every tray, take the best MAE; every model within --margin-g grams of it is
-"as good"; of those the cheapest per tray wins (ties: lower MAE). Prompt and model are chosen on dev only;
-the test split is run once with the winner (B6).
+"as good"; of those the cheapest per tray wins (ties: lower MAE). The price per tray counts cache hits at
+the cost of the call that produced them, so a re-run from the cache is priced like a live one. When a model
+within the margin has no known price there is no winner: a price cannot be compared with an unknown one.
+Prompt and model are chosen on dev only; the test split is run once with the winner (B6).
 
 Writes evals/reports/preflight.md, evals/reports/tournament.md and evals/reports/tournament.json, and prints
 the run ids to pass to `python -m evals.publish --tournament ...`.
@@ -48,6 +50,8 @@ CANDIDATES: Final[tuple[str, ...]] = (
     "google/gemini-4-argon",
     "anthropic/claude-opus-5.5",
 )
+MODE_OF_KEY: Final[dict[str, str]] = {"reference": "reference", "paired": "paired", "paired_served": "paired"}
+"""Mode key of metrics.json -> the mode of its calls in predictions.jsonl."""
 PREFLIGHT_BUDGET_USD: Final = 0.25
 """Per model; two calls of the most expensive candidate cost about $0.05."""
 
@@ -72,6 +76,8 @@ class RunSummary:
     mae_g_big: float | None = None
     failure_rate: float | None = None
     cost_per_tray_usd: float | None = None
+    """Price per scored tray: answers of the mode at their original cost (cache hits included) plus this
+    run's billed failed calls. None when an answer has no known cost."""
     latency_p50_ms: float | None = None
     stop_reason: str | None = None
     first_error: str | None = None
@@ -167,18 +173,37 @@ def summarize_run(model: str, run_id: str | None, mode_key: str, runs_dir: Path 
         summary.latency_p50_ms = mode.get("latency_p50_ms")
     tokens_in: list[int] = []
     tokens_out: list[int] = []
+    answer_costs: list[float | None] = []  # ok answers of the mode, live or from the cache
+    live_ok_costs = 0.0  # successful live answers of the run, every mode
+    mode = MODE_OF_KEY.get(mode_key, mode_key)
     try:
         for line in (folder / "predictions.jsonl").read_text(encoding="utf-8").splitlines():
             row = json.loads(line)
             meta = (row.get("scan") or {}).get("meta") or {}
-            if meta.get("source") == "llm":
+            source = meta.get("source")
+            if source == "llm":
                 tokens_in.append(int(meta.get("input_tokens", 0)))
                 tokens_out.append(int(meta.get("output_tokens", 0)))
-    except (OSError, json.JSONDecodeError, ValueError):
-        pass
+                if row.get("status") == "ok":
+                    live_ok_costs += float(meta.get("cost_usd") or 0.0)
+            if source in ("llm", "cache") and row.get("mode") == mode and row.get("status") == "ok":
+                cost = meta.get("cost_usd")
+                answer_costs.append(None if cost is None else float(cost))
+    except (OSError, json.JSONDecodeError, ValueError, TypeError, AttributeError):
+        answer_costs = []
     if tokens_in:
         summary.tokens_in = sum(tokens_in) / len(tokens_in)
         summary.tokens_out = sum(tokens_out) / len(tokens_out)
+    if answer_costs:  # otherwise keep metrics.json's live-only figure
+        if any(cost is None for cost in answer_costs):
+            summary.cost_per_tray_usd = None
+            summary.note = summary.note or "price unknown: an answer has no known cost"
+        else:
+            # Billed failed calls: what the run spent beyond its successful live answers (a tournament run has
+            # one mode, so they all belong to it).
+            billed_failures = max(0.0, summary.spend_usd - live_ok_costs)
+            total = sum(cost for cost in answer_costs if cost is not None) + billed_failures
+            summary.cost_per_tray_usd = round(total / len(answer_costs), 6)
     return summary
 
 
@@ -212,9 +237,14 @@ def pick_winner(
     best = min(eligible, key=lambda r: r.mae_g or 0.0)
     assert best.mae_g is not None
     as_good = [r for r in eligible if (r.mae_g or 0.0) <= best.mae_g + margin_g]
-    priced = [r for r in as_good if r.cost_per_tray_usd is not None]
-    pool = priced or as_good
-    winner = min(pool, key=lambda r: (r.cost_per_tray_usd or 0.0, r.mae_g or 0.0))
+    unpriced = [r.model for r in as_good if r.cost_per_tray_usd is None and not r.mock]
+    if unpriced:
+        return None, (
+            f"no winner: best MAE {best.mae_g:.2f} g ({best.model}), but {', '.join(unpriced)} within {margin_g:g} g "
+            "of it has no known price per tray, so the cheapest of them cannot be named. Re-run it live "
+            "(--no-cache) with a provider that reports the cost."
+        )
+    winner = min(as_good, key=lambda r: (r.cost_per_tray_usd or 0.0, r.mae_g or 0.0))
     others = ", ".join(r.model for r in as_good if r is not winner) or "none"
     rationale = (
         f"best MAE {best.mae_g:.2f} g ({best.model}); within {margin_g:g} g of it: {winner.model} and {others}; "

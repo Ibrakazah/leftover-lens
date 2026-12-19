@@ -1,7 +1,10 @@
 """Money spent by eval runs: an append-only JSONL ledger, one line per live LLM call.
 
-Only calls answered by the provider (meta.source == "llm") are written; cache hits and mock answers cost
-nothing. The harness reads the total before launching each call to enforce SPEND_CAP_USD across all runs.
+Every answer from the provider (meta.source == "llm") is written, and so is every failed call that was
+answered and billed (LLMError.cost_usd, or a fallback's meta.cost_usd); both count against --budget-usd and
+SPEND_CAP_USD. Cache hits and mock answers cost nothing. A timeout or network error has no known cost, so the
+harness also stops after MAX_FAILURE_STREAK failed calls in a row. The harness reads the total before
+launching each tray to enforce SPEND_CAP_USD across all runs.
 
 Line format: {"ts", "run_id", "model", "tray_id", "mode", "cost_usd"} (cost_usd is null when unknown).
 """

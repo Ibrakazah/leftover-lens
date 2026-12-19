@@ -11,9 +11,13 @@ What is scored (identical for the model and for every baseline)
   The MAE in grams is over items. A served dish predicted present=false counts as 0 g predicted.
 - present_acc is over ALL (tray, dish) menu pairs, served or not.
 - "Big" items: truth grams left >= 10% of the dish's portion_g (mae_g_big).
-- Tray MAE = mean over trays of |sum of predicted grams - sum of true grams| over that tray's items.
+- Tray MAE = mean over trays of |sum of predicted grams - sum of true grams| over that tray's served dishes.
+- Grams predicted on menu dishes the scale says were NOT served are in neither the MAE nor the Tray MAE, but
+  the dashboard counts them as waste: report.md and RUNS.md report them apart ("not served").
 - mae_pct = MAE in percentage points of the dish's standard portion. The 95% interval of the MAE is a
-  bootstrap over trays (2000 resamples, fixed seed); baselines use the same items and the same resamples.
+  two-stage bootstrap (2000 resamples, fixed seed): days with replacement, then trays within each drawn day
+  (errors cluster by day: one menu, one reference photo and one portion per day). Baselines use the same
+  items and the same resamples. With about 11 days per split even this interval is somewhat optimistic.
 
 Grams from the model's percent
 - reference: pred_g = percent / 100 * portion_g (the day's standard portion: all the product knows);
@@ -26,16 +30,18 @@ full image.
 Honesty rules
 - Calls use degrade_on_error=False. A failed call (LLMError, ImageError, ValueError, timeout, any other
   exception) is recorded with its reason, is not a prediction, is left out of the MAE and counts in
-  failure_rate.
-- Spend: one line per live call (meta.source == "llm") in evals/reports/spend.jsonl; cache hits and mock
-  answers are free. Before launching each call the run stops launching new calls (in-flight calls finish) and
-  is reported as "stopped by budget" when: run spend >= --budget-usd, total spend in the file >= SPEND_CAP_USD,
-  or a live call came back without a known cost (the budget could not be enforced). Mock runs spend nothing
-  and are never stopped.
-- A failed call can still be billed (e.g. an answer that does not match the schema, retried LLM_MAX_RETRIES
-  times) but carries no cost, so it never reaches spend.jsonl. The run therefore also stops launching calls
-  ("stopped after failures") after MAX_FAILURE_STREAK failed calls in a row.
-- Cost and latency statistics use live calls only.
+  failure_rate. So is an answer that leaves a menu dish without an estimate ("no answer for N dish(es)"):
+  postprocess fills such a dish with the course prior, and a prior is not the model's estimate.
+- Spend: one line in evals/reports/spend.jsonl per live call: every answer from the provider
+  (meta.source == "llm") and every failed call that was answered and billed (LLMError.cost_usd); cache hits
+  and mock answers are free. Before launching each tray (all modes of a tray are launched, or none) the run
+  stops launching (in-flight calls finish) and is reported as "stopped by budget" when: run spend >=
+  --budget-usd, total spend in the file >= SPEND_CAP_USD, or a live call came back without a known cost (the
+  budget could not be enforced). Mock runs spend nothing and are never stopped.
+- A timeout or a network error has no known cost, so the run also stops launching ("stopped after failures")
+  after MAX_FAILURE_STREAK failed calls in a row.
+- Cost: live calls, billed failed calls included; cost per tray = that cost / successful live calls. p50
+  latency: successful live calls only. Cache hits and mock answers are in neither.
 - Every run writes evals/reports/runs/<run_id>/{predictions.jsonl, metrics.json, report.md} and appends one
   row per scored mode key to evals/reports/RUNS.md. Mock runs are labelled MOCK.
 """
@@ -44,6 +50,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import logging
 import secrets
@@ -59,10 +66,27 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.lens import flic
-from app.lens.estimator import estimate_tray
+from app.lens.estimator import EFFORT, MAX_TOKENS, SKIPPED_EVIDENCE, estimate_tray
 from app.lens.flic import FlicSplit, FlicTray
-from app.lens.prompts import PROMPT_VERSION
-from app.lens.schemas import BaselineRow, DishResult, Mode, ModeMetrics, ScanResult, ScatterPoint
+from app.lens.prompts import (
+    AFTER_LABEL,
+    BEFORE_LABEL,
+    PROMPT_VERSION,
+    REFERENCE_LABEL,
+    SYSTEM_PROMPT,
+    build_user_prompt,
+)
+from app.lens.schemas import (
+    BaselineRow,
+    DayMenu,
+    Dish,
+    DishResult,
+    Mode,
+    ModeMetrics,
+    ScanResult,
+    ScatterPoint,
+    TrayEstimate,
+)
 from app.llm import LLMError, get_llm
 from evals.baselines import CourseStats, baseline_rows, course_stats
 from evals.items import TrayCase, TruthItem, all_items, build_cases
@@ -176,10 +200,17 @@ class CallRecord:
     status: CallStatus
     scan: ScanResult | None = None
     error: str | None = None
+    billed_usd: float | None = None
+    """A failed call's known cost: unusable answers the provider still billed. None for ok and skipped calls."""
 
     @property
     def live(self) -> bool:
         return self.scan is not None and self.scan.meta.source == "llm"
+
+
+def missing_answers(scan: ScanResult) -> list[DishResult]:
+    """Menu dishes the model gave no estimate for: postprocess filled them with the course prior."""
+    return [dish for dish in scan.dishes if dish.evidence == SKIPPED_EVIDENCE]
 
 
 @dataclass(slots=True)
@@ -241,7 +272,9 @@ async def run_calls(
     ledger: SpendLedger,
     on_done: Callable[[CallRecord], None] | None = None,
 ) -> tuple[list[CallRecord], BudgetGuard]:
-    """Call the estimator for every (tray, mode), interleaved by tray so a budget stop keeps modes paired."""
+    """Call the estimator for every (tray, mode). The guard is checked once per tray and a tray's modes run one
+    after the other, so a budget or failure stop launches all modes of a tray or none of them. A call that
+    fails in one mode only still leaves the modes on different trays: report.md and RUNS.md say so."""
     guard = BudgetGuard(
         ledger,
         config.budget_usd,
@@ -274,46 +307,63 @@ async def run_calls(
                 degrade_on_error=False,
                 model=config.model,
             )
-        if scan.meta.source == "llm":
-            guard.add(scan.meta.cost_usd)
+        # A live answer, or (never with degrade_on_error=False) a fallback after billed but unusable answers.
+        live_cost = scan.meta.cost_usd if scan.meta.source in ("llm", "fallback") else None
+        if scan.meta.source == "llm" or live_cost is not None:
+            guard.add(live_cost)
             ledger.record(
                 run_id=config.run_id,
                 model=scan.meta.model,
                 tray_id=tray.tray_id,
                 mode=mode,
-                cost_usd=scan.meta.cost_usd,
+                cost_usd=live_cost,
             )
         scan = scan.model_copy(update={"tray_id": tray.tray_id})
         if scan.meta.source == "fallback":  # cannot happen with degrade_on_error=False; never score it anyway
-            return CallRecord(tray.tray_id, mode, "failed", scan=scan, error=f"fallback answer: {scan.meta.error}")
+            error = f"fallback answer: {scan.meta.error}"
+            return CallRecord(tray.tray_id, mode, "failed", scan=scan, error=error, billed_usd=live_cost)
+        if missing := missing_answers(scan):  # course priors in the model's place: not a prediction either
+            names = ", ".join(dish.name for dish in missing)
+            error = f"no answer for {len(missing)} dish(es): {names}"[:300]
+            return CallRecord(tray.tray_id, mode, "failed", scan=scan, error=error, billed_usd=live_cost)
         return CallRecord(tray.tray_id, mode, "ok", scan=scan)
 
-    async def one(case: TrayCase, mode: Mode) -> CallRecord:
-        async with semaphore:
-            if (reason := guard.check()) is not None:
-                record = CallRecord(case.tray_id, mode, "skipped", error=reason)
-            else:
-                try:
-                    record = await call(case, mode)
-                except Exception as exc:  # LLMError, ImageError, TimeoutError, OSError or a bug: never a prediction
-                    record = CallRecord(case.tray_id, mode, "failed", error=_reason(exc))
-                    if isinstance(exc, LLMError) and exc.cost_usd:  # answered but unusable: still billed
-                        guard.add(exc.cost_usd)
-                        ledger.record(
-                            run_id=config.run_id,
-                            model=config.model or get_settings().llm_model,
-                            tray_id=case.tray_id,
-                            mode=mode,
-                            cost_usd=exc.cost_usd,
-                        )
-                guard.finished(failed=record.status == "failed")
-        if on_done is not None:
-            on_done(record)
+    async def launch(case: TrayCase, mode: Mode) -> CallRecord:
+        try:
+            record = await call(case, mode)
+        except Exception as exc:  # LLMError, ImageError, TimeoutError, OSError or a bug: never a prediction
+            billed = exc.cost_usd if isinstance(exc, LLMError) and exc.cost_usd else None
+            record = CallRecord(case.tray_id, mode, "failed", error=_reason(exc), billed_usd=billed)
+            if billed is not None:  # answered but unusable: still billed
+                guard.add(billed)
+                ledger.record(
+                    run_id=config.run_id,
+                    model=config.model or get_settings().llm_model,
+                    tray_id=case.tray_id,
+                    mode=mode,
+                    cost_usd=billed,
+                )
+        guard.finished(failed=record.status == "failed")
         return record
 
     modes = MODES_OF_CLI[config.cli_mode]
-    records = await asyncio.gather(*(one(case, mode) for case in cases for mode in modes))
-    return list(records), guard
+
+    async def one_tray(case: TrayCase) -> list[CallRecord]:
+        records: list[CallRecord] = []
+        async with semaphore:
+            reason = guard.check()  # once per tray: every mode of the tray is launched, or none
+            for mode in modes:
+                if reason is not None:
+                    record = CallRecord(case.tray_id, mode, "skipped", error=reason)
+                else:
+                    record = await launch(case, mode)
+                if on_done is not None:
+                    on_done(record)
+                records.append(record)
+        return records
+
+    per_tray = await asyncio.gather(*(one_tray(case) for case in cases))
+    return [record for records in per_tray for record in records], guard
 
 
 # --- Scoring -----------------------------------------------------------------------------------------
@@ -334,7 +384,15 @@ class KeyScore:
     n_skipped: int
     n_cache: int
     cost_usd: float
+    """Live calls of this mode, billed failed calls included."""
     unpriced_calls: int
+    n_not_served: int = 0
+    """Menu dishes of the scored trays that the scale says were not served."""
+    n_not_served_present: int = 0
+    """Of those, dishes the model said were on the tray."""
+    not_served_g: float = 0.0
+    """Grams the model put on those dishes (percent x standard portion): in no MAE, but counted as waste by the
+    dashboard."""
 
 
 def predicted_grams(dish: DishResult, truth: TruthItem, key: ModeKey) -> float:
@@ -359,6 +417,8 @@ def score_key(
     presence: list[tuple[bool, bool]] = []
     review: list[bool] = []
     points: list[ScatterPoint] = []
+    n_not_served = n_not_served_present = 0
+    not_served_g = 0.0
     for record in ok:
         assert record.scan is not None
         dishes = {d.dish_id: d for d in record.scan.dishes}
@@ -367,6 +427,10 @@ def score_key(
             presence.append((truth.present, dish.present))
             review.append(dish.needs_review)
             if not truth.present:
+                n_not_served += 1
+                if dish.present:
+                    n_not_served_present += 1
+                    not_served_g += dish.percent_left / 100 * truth.portion_g
                 continue
             pred = predicted_grams(dish, truth, key)
             items.append(
@@ -377,6 +441,7 @@ def score_key(
                     pred_g=pred,
                     portion_g=truth.portion_g,
                     big=truth.big,
+                    day=truth.day,
                 )
             )
             points.append(
@@ -384,17 +449,19 @@ def score_key(
                     mode=key, course=truth.course, tray_id=truth.tray_id, gt_g=truth.left_g, pred_g=round(pred, 2)
                 )
             )
-    live = [r.scan.meta for r in mine if r.live and r.scan is not None]
-    n_failed = sum(r.status == "failed" for r in mine)
+    live = [r.scan.meta for r in ok if r.live and r.scan is not None]  # successful live calls
+    failed = [r for r in mine if r.status == "failed"]
+    failed_cost = sum(r.billed_usd or 0.0 for r in failed)
     metrics = (
         mode_metrics(
             items,
             n_trays=len(ok),
-            n_failed=n_failed,
+            n_failed=len(failed),
             presence=presence,
             review=review,
             live_costs=[m.cost_usd for m in live if m.cost_usd is not None],
             live_latencies_ms=[m.latency_ms for m in live],
+            failed_cost_usd=failed_cost,
         )
         if items
         else None
@@ -406,11 +473,14 @@ def score_key(
         baselines=baseline_rows(scored_items, trays, stats) if scored_items else [],
         points=points,
         tray_ids=tuple(r.tray_id for r in ok),
-        n_failed=n_failed,
+        n_failed=len(failed),
         n_skipped=sum(r.status == "skipped" for r in mine),
         n_cache=sum(r.scan is not None and r.scan.meta.source == "cache" for r in ok),
-        cost_usd=sum(m.cost_usd or 0.0 for m in live),
-        unpriced_calls=sum(m.cost_usd is None for m in live),
+        cost_usd=sum(m.cost_usd or 0.0 for m in live) + failed_cost,
+        unpriced_calls=sum(m.cost_usd is None for m in live) + sum(r.live and r.billed_usd is None for r in failed),
+        n_not_served=n_not_served,
+        n_not_served_present=n_not_served_present,
+        not_served_g=not_served_g,
     )
 
 
@@ -463,6 +533,48 @@ async def evaluate(
 
 
 # --- Outputs -------------------------------------------------------------------------------------------
+
+_FINGERPRINT_MENU: Final = DayMenu(
+    day="2000-01-01",
+    split="dev",
+    dishes=[Dish(dish_id="2000-01-01:first", day="2000-01-01", course="first", name="Pasta", portion_g=100.0)],
+)
+
+
+def prompt_fingerprint() -> str:
+    """Short hash of everything in the estimator prompt that does not vary per tray: the system prompt, the
+    image labels, both user-prompt templates and the answer schema. It changes when the prompt changes even if
+    PROMPT_VERSION was not bumped, so runs with a different prompt cannot pass for comparable ones."""
+    material = [
+        SYSTEM_PROMPT,
+        REFERENCE_LABEL,
+        BEFORE_LABEL,
+        AFTER_LABEL,
+        build_user_prompt(_FINGERPRINT_MENU, "reference"),
+        build_user_prompt(_FINGERPRINT_MENU, "paired"),
+        json.dumps(TrayEstimate.model_json_schema(), sort_keys=True),
+    ]
+    return hashlib.sha256("\x00".join(material).encode("utf-8")).hexdigest()[:10]
+
+
+def call_settings(config: RunConfig) -> str:
+    """Settings that change the answers but are not in RunConfig: provider, effort, output cap, cache."""
+    settings = get_settings()
+    cache = "on" if config.use_cache and settings.cache_enabled else "off"
+    if config.use_cache and not settings.cache_enabled:
+        cache += " (CACHE_ENABLED=false)"
+    return (
+        f"provider {settings.llm_provider}, effort {settings.llm_effort or EFFORT}, max_tokens {MAX_TOKENS}, "
+        f"cache {cache}"
+    )
+
+
+def unequal_trays(result: RunResult) -> list[ModeKey]:
+    """Mode keys scored on a different tray set than the others (a call failed in one mode only)."""
+    sets = {key: score.tray_ids for key, score in result.scores.items() if score.metrics is not None}
+    if len(set(sets.values())) <= 1:
+        return []
+    return sorted(sets)
 
 
 class FailureRow(BaseModel):
@@ -592,13 +704,19 @@ DEFINITIONS: Final = """\
 ## Definitions
 - Items: served dishes (scale) of the scored trays; MAE is per item, in grams. A served dish predicted \
 absent counts as 0 g.
-- 95% CI: bootstrap over trays (2000 resamples, fixed seed); the baselines use the same items and resamples.
+- 95% CI: two-stage bootstrap (2000 resamples, fixed seed): days with replacement, then trays within each \
+drawn day. The baselines use the same items and resamples. With about 11 days per split it is still somewhat \
+optimistic.
 - MAE big: items where the scale says >= 10% of the standard portion was left.
-- Tray MAE: mean over trays of |predicted - true| total grams of the tray's items.
+- Tray MAE (served): mean over trays of |predicted - true| total grams of the tray's served dishes.
+- Not served: menu dishes the scale says were not on the tray. Grams predicted on them are in no MAE but are \
+counted as waste by the dashboard, so they are reported apart.
 - MAE p.p.: |predicted - true| grams as percentage points of the dish's standard portion.
 - Present acc: over all (tray, dish) menu pairs. Review share: dish results flagged needs_review.
 - reference / paired: grams = % x standard portion; paired_served: % x the tray's weighed served grams.
-- Cost and p50 latency: live calls only (cache hits and mocks excluded).
+- Failed call: an error, or an answer that left a menu dish without an estimate (filled with the course prior).
+- Cost $/tray: what the live calls cost, billed failed calls included, per successful live call. p50 latency: \
+successful live calls only. Cache hits and mocks are in neither.
 """
 
 
@@ -614,15 +732,15 @@ def render_report(result: RunResult) -> str:
         "|---|---|",
         f"| Time | {result.created_at:%Y-%m-%d %H:%M} (Asia/Almaty) |",
         f"| Model | `{_md(config.model)}` |",
-        f"| Prompt | {PROMPT_VERSION} |",
+        f"| Prompt | {PROMPT_VERSION} (sha256 {prompt_fingerprint()}) |",
+        f"| Calls made with | {call_settings(config)} |",
         f"| Split / mode | {config.split} / {config.cli_mode} |",
         f"| Trays | {len(result.cases)} |",
         f"| Calls | {calls['planned']} planned: {calls['ok']} ok, {calls['failed']} failed, "
         f"{calls['skipped']} not launched |",
         f"| Answers by source | {sources} |",
-        f"| Spend | ${result.spend_usd:.4f} this run (live calls); ${result.total_spend_usd:.4f} in spend.jsonl; "
-        f"budget ${config.budget_usd:g}, cap ${config.spend_cap_usd:g} |",
-        f"| Cache | {'on' if config.use_cache else 'off'} |",
+        f"| Spend | ${result.spend_usd:.4f} this run (live calls, billed failures included); "
+        f"${result.total_spend_usd:.4f} in spend.jsonl; budget ${config.budget_usd:g}, cap ${config.spend_cap_usd:g} |",
         f"| Tag | {_md(config.tag) or '—'} |",
         "",
     ]
@@ -635,11 +753,18 @@ def render_report(result: RunResult) -> str:
         lines += [f"> **{_md(result.stop_reason)}.** Trays not launched are neither predictions nor failures.", ""]
     if result.unpriced_calls:
         lines += [f"> {result.unpriced_calls} live call(s) had no known cost: the spend above is a lower bound.", ""]
+    if unequal := unequal_trays(result):
+        sizes = ", ".join(f"{key}: {len(result.scores[key].tray_ids)}" for key in unequal)
+        lines += [
+            f"> **Modes scored on different trays** ({sizes}): a call failed in one mode only. Compare the modes "
+            "only on their common trays (predictions.jsonl), not on the MAEs below.",
+            "",
+        ]
 
     lines += [
         "## Results",
         "",
-        "| Mode | Trays | Items | Failure rate | MAE g [95% CI] | Skill vs 0 | MAE big g (n) | Tray MAE g | "
+        "| Mode | Trays | Items | Failure rate | MAE g [95% CI] | Skill vs 0 | MAE big g (n) | Tray MAE g (served) | "
         "Bias g | r | Present acc | MAE p.p. | Review share | Cost $/tray | p50 ms |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
@@ -654,6 +779,20 @@ def render_report(result: RunResult) -> str:
             f"{m.r:.3f} | {m.present_acc:.3f} | {m.mae_pct:.2f} | {m.review_share:.3f} | "
             f"{_money(m.cost_per_tray_usd)} | {'—' if m.latency_p50_ms is None else f'{m.latency_p50_ms:.0f}'} |"
         )
+    lines += [
+        "",
+        "### Dishes the scale says were not served",
+        "",
+        "Not in any MAE above, but the dashboard counts what the model puts on them as waste.",
+        "",
+        "| Mode | Menu dishes not served | Predicted on the tray | Grams predicted left |",
+        "|---|---|---|---|",
+    ]
+    lines += [
+        f"| {key} | {s.n_not_served} | {s.n_not_served_present} | {s.not_served_g:.0f} |"
+        for key, s in result.scores.items()
+        if s.metrics is not None
+    ]
     for key, score in result.scores.items():
         if score.metrics is None:
             continue
@@ -694,8 +833,9 @@ RUNS_HEADER: Final = """\
 
 One row per scored mode of each `python -m evals.flic_eval` run (a `--mode both` run adds `reference`, \
 `paired` and `paired_served` rows with the same run id). MAE is per served dish in grams with a 95% bootstrap \
-interval over trays; "MAE big" is on dishes with >= 10% of the portion left. Cost and p50 latency come from \
-live calls only. Rows marked MOCK are offline smoke runs, not model results.
+interval (days, then trays within a day); "MAE big" is on dishes with >= 10% of the portion left. Cost covers \
+live calls, billed failed calls included; p50 latency, successful live calls only. Prompt is PROMPT_VERSION \
+plus a hash of the prompt text. Rows marked MOCK are offline smoke runs, not model results.
 
 | Time (Asia/Almaty) | Run | Tag | Model | Prompt | Mode | Split | Trays | Failures | MAE g [95% CI] | \
 Skill vs 0 | MAE big g | Cost $ | p50 ms | Notes |
@@ -706,6 +846,8 @@ Skill vs 0 | MAE big g | Cost $ | p50 ms | Notes |
 def runs_rows(result: RunResult) -> list[str]:
     config = result.config
     requested = len(result.cases)
+    unequal = unequal_trays(result)
+    prompt = f"{PROMPT_VERSION} ({prompt_fingerprint()})"
     rows = []
     for key, score in result.scores.items():
         m = score.metrics
@@ -722,13 +864,19 @@ def runs_rows(result: RunResult) -> list[str]:
             notes.append(f"{score.unpriced_calls} live calls without cost")
         if key == "paired_served":
             notes.append("same calls as paired; grams × weighed served")
+        if key in unequal:
+            notes.append("modes scored on different trays")
+        if score.n_not_served_present:
+            notes.append(
+                f"{score.not_served_g:.0f} g predicted on {score.n_not_served_present} not-served dish(es), in no MAE"
+            )
         failures = f"{score.n_failed}" + (f" ({m.failure_rate:.1%})" if m is not None and score.n_failed else "")
         cells = [
             f"{result.created_at:%Y-%m-%d %H:%M}",
             config.run_id,
             _md(config.tag),
             _md(config.model),
-            PROMPT_VERSION,
+            prompt,
             key,
             config.split,
             f"{len(score.tray_ids)}/{requested}",

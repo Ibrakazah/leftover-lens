@@ -1,4 +1,4 @@
-"""Eval metrics on a hand-computed example: MAE, bias, skill over predict-0, tray MAE, Pearson r, tray bootstrap."""
+"""Eval metrics on a hand-computed example: MAE, bias, skill over predict-0, tray MAE, Pearson r, bootstrap."""
 
 from __future__ import annotations
 
@@ -72,6 +72,36 @@ def test_bootstrap_edge_cases() -> None:
         bootstrap_mae_ci([], [])
 
 
+def test_bootstrap_draws_days_then_trays() -> None:
+    # Day X: 10 trays with error 0; day Y: 10 trays with error 10. Errors cluster by day, so a resample can hold
+    # day X twice (MAE 0) or day Y twice (MAE 10), each with probability 1/4: the 95% interval is [0, 10].
+    errors = [0.0] * 10 + [10.0] * 10
+    trays = [f"t{k}" for k in range(20)]
+    days = ["X"] * 10 + ["Y"] * 10
+    assert bootstrap_mae_ci(errors, trays, days=days) == pytest.approx((0.0, 10.0))
+    low, high = bootstrap_mae_ci(errors, trays)  # trays alone: 20 independent draws, a much narrower interval
+    assert 2.0 < low < 5.0 < high < 8.0
+    shifted = [e + 2.0 for e in errors]
+    assert bootstrap_mae_diff_ci(shifted, errors, trays, days=days) == pytest.approx((2.0, 2.0))  # still paired
+
+
+def test_bootstrap_with_one_tray_per_day_is_the_tray_bootstrap() -> None:
+    errors = [i.abs_err for i in ITEMS]
+    assert bootstrap_mae_ci(errors, GROUPS, days=GROUPS) == bootstrap_mae_ci(errors, GROUPS)
+    with pytest.raises(ValueError, match="two days"):
+        bootstrap_mae_ci([1.0, 2.0], ["T", "T"], days=["d1", "d2"])
+    assert ScoredItem("A", "first", 0.0, 0.0, 100.0, False).cluster == "A"
+    assert ScoredItem("A", "first", 0.0, 0.0, 100.0, False, day="2024-07-01").cluster == "2024-07-01"
+
+
+def test_mode_metrics_uses_the_day_of_each_item() -> None:
+    by_day = [
+        ScoredItem(f"t{k}", "first", 0.0, 0.0 if k < 10 else 10.0, 100.0, False, day=str(k // 10)) for k in range(20)
+    ]
+    m = mode_metrics(by_day, n_trays=20, n_failed=0, presence=[(True, True)] * 20, review=[False] * 20)
+    assert m.mae_g_ci == pytest.approx((0.0, 10.0))
+
+
 def test_mode_metrics_builder() -> None:
     presence = [(True, True)] * 5 + [(False, False), (False, True)]  # two menu dishes not served
     review = [False, False, True, False, False, False, True]
@@ -101,6 +131,20 @@ def test_mode_metrics_builder() -> None:
     assert m.per_course["side"].bias_g == pytest.approx(-30.0)
     assert m.cost_per_tray_usd == pytest.approx(0.003)
     assert m.latency_p50_ms == pytest.approx(2000.0)
+
+
+def test_cost_per_tray_counts_billed_failures() -> None:
+    m = mode_metrics(
+        ITEMS,
+        n_trays=3,
+        n_failed=2,
+        presence=[(True, True)] * 5,
+        review=[False] * 5,
+        live_costs=[0.25, 0.25],
+        live_latencies_ms=[1.0, 2.0],
+        failed_cost_usd=0.5,
+    )
+    assert m.cost_per_tray_usd == pytest.approx(0.5)  # ($0.50 good + $0.50 billed failures) / 2 live trays
 
 
 def test_mode_metrics_without_live_calls_or_big_items() -> None:
