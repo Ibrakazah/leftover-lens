@@ -172,7 +172,7 @@ def main() -> None:
                 mismatch[c]["grams>0, pixels=0"] += 1
             if g == 0 and px > 0 and not (c == "side" and t.combined):
                 mismatch[c]["grams=0, pixels>0"] += 1
-            if t.raw_left_g[c] > t.raw_full_g[c]:
+            if t.raw_full_g[c] > 0 and t.raw_left_g[c] > t.raw_full_g[c]:  # 0 g served: no %, counted below
                 over[c] += 1
     add(
         "- Grams vs mask disagreements (ground truth is the scale; `present` = served grams > 0): "

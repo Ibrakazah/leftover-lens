@@ -17,31 +17,32 @@ TODO(screens): station card, dashboard and accuracy page screenshots from `docs/
 
 | Screen | Who | What they get |
 |---|---|---|
-| **Menu** | kitchen manager, 2 minutes in the morning | dishes with standard portion and cost, one photo of a reference tray |
+| **Menu** | kitchen manager, 2 minutes in the morning | dishes with standard portion and, optionally, cost per portion; one photo of a reference tray |
 | **Station** | phone on a stand above the tray return | one photo per tray → per dish: percent left, grams left, confidence; unsure estimates are flagged for review; no faces, the photo is deleted after scoring |
-| **Dashboard** | cook, principal | kg and money wasted per day and dish, share of food served; a leftover histogram and a diagnosis for every dish |
+| **Dashboard** | cook, principal | kg wasted, share of food served, grams per tray and money per month (at the live menu's own price per kg, or an assumed $3/kg when the menu has no costs, as in FLIC); per dish and day: kg wasted, mean % left, a diagnosis and a recommendation; the dish page adds the leftover histogram |
 | **Dish** | cook | the histogram behind the diagnosis and the recommendation |
 | **Accuracy** | anyone who doubts the numbers | error in grams against a scale on held-out days, baselines, model tournament |
 
 The diagnosis reads the shape of the leftover histogram of a dish on a day:
 
-- **Portion too large**: the mean leftover is at least 20% and fewer than 25% of trays leave the dish untouched. Suggested portion: the 75th percentile of what students actually ate, so 3 of 4 still finish it; seconds on request.
+- **Portion too large**: the mean leftover is at least 20% and fewer than 25% of trays leave 80% or more. Suggested portion: the 75th percentile of what students actually ate, rounded to 5 g: 3 of 4 students ate no more than that, and the others can ask for seconds. When at least a quarter of the trays finish (almost) the whole portion, that percentile is the portion itself, so the advice is a smaller portion on request (half rolls for bread), with no saving claimed (12 of the 16 "portion" dish-days in FLIC's scale data).
 - **Students don't like it**: at least 25% of trays leave 80% or more. Suggestion: change the recipe, replace the dish or offer a choice.
 - **OK**: otherwise. A dish needs at least 10 trays for a diagnosis.
 
-Every suggestion comes with the expected saving in kilograms and money per month.
+A "students don't like it" verdict and a real portion cut (15 of the 27 suggestions in FLIC's scale data) come with the expected saving in kilograms and money per day the dish is served.
 
 ## Results
 
-FLIC test split: 231 trays from the last 11 days, which were never used to choose the model or tune the prompt. Error per dish that was served, in grams, with 95% bootstrap intervals over trays.
+FLIC test split: 231 trays from the last 11 days, which were never used to choose the model or tune the prompt. Error per dish that was served, in grams, with 95% bootstrap intervals (days resampled, then trays within each day; with 11 days they are wide and still somewhat optimistic).
 
-| Method | MAE, g | Needs |
+| Method | MAE, g (95% CI) | Needs |
 |---|---|---|
-| Predict "nothing left" | 17.6 | nothing |
-| Median leftover per course (dev days) | 16.6 | nothing |
+| Predict "nothing left" | 17.7 (13.5–21.6) | nothing |
+| Median leftover per course (dev days) | 16.7 (12.7–20.4) | nothing |
 | **Leftover Lens, reference tray** | TODO | one reference tray photo per day |
 | **Leftover Lens, before/after photos** | TODO | a photo of each tray at serving |
-| Pixel ratio of hand-drawn masks × weighed portion (oracle) | 13.3 | hand-drawn masks + a scale at serving |
+| Pixel ratio of hand-drawn masks × standard portion (oracle) | 12.8 (8.4–19.2) | hand-drawn masks |
+| Pixel ratio of hand-drawn masks × weighed served grams (oracle) | 12.3 (7.9–18.8) | hand-drawn masks + a scale at serving |
 
 TODO: diagnosis agreement with the scale, tournament table, own weighed plates, cost per tray. Full details: [`docs/DATA_AUDIT.md`](docs/DATA_AUDIT.md), TODO(eval report).
 
@@ -87,7 +88,7 @@ make dev       # http://localhost:8000 — works without an API key (mock mode)
 make check     # ruff, mypy --strict, pytest
 ```
 
-For real estimates, copy `.env.example` to `.env` and set `LLM_MOCK=false`, `OPENAI_COMPAT_API_KEY` (an OpenRouter key) and `LLM_MODEL`. Evaluation needs the FLIC dataset in `FLIC_DIR` (default `../datasets/flic`).
+For real estimates, copy `.env.example` to `.env` and set `LLM_MOCK=false`, `OPENAI_COMPAT_API_KEY` (an OpenRouter key) and `LLM_MODEL`. Evaluation needs the FLIC dataset (CC BY 4.0): download it from the Google Drive folder given in the paper's Data Availability Statement (https://drive.google.com/drive/folders/1IGCjr7y-_zsZfHTsL4CyxdkspTp8Uhnt, also in docs/SPEC.md) and unpack it into `FLIC_DIR` (default `../datasets/flic`) so that it holds `FLIC_grams.csv`, `FLIC_menu.csv`, `full_images/`, `left_images/`, `full_masks/` and `left_masks/`.
 
 ## Limitations
 
@@ -107,4 +108,4 @@ For real estimates, copy `.env.example` to `.env` and set `LLM_MOCK=false`, `OPE
 
 ## Data and license
 
-Evaluation uses the FLIC dataset (Piccoli F. et al., "FLIC: A Real-World Dataset for Visual Estimation of Food Leftovers in Canteens", *Applied Sciences* 2026, 16(11):5465, [doi:10.3390/app16115465](https://doi.org/10.3390/app16115465)), licensed CC BY 4.0. The dataset itself is not stored here; the reference and sample photos in `app/static/` are FLIC images, resized. Code: MIT.
+Evaluation uses the FLIC dataset (Piccoli F. et al., "FLIC: A Real-World Dataset for Visual Estimation of Food Leftovers in Canteens", *Applied Sciences* 2026, 16(11):5465, [doi:10.3390/app16115465](https://doi.org/10.3390/app16115465)), licensed CC BY 4.0. The dataset itself is not stored here; the reference and sample photos in `app/static/` are FLIC images converted from PNG to JPEG at their original 640×480 size. Code: MIT.

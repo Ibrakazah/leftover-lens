@@ -60,7 +60,7 @@ Standard portion = median served grams of the course that day. The reference tra
 
   Side pixels add weight to the second only where the side sits on the second's plate, at a density close to the side's own. So on these 5 days the code folds the side into the second for every tray (grams summed; pixel ratio over both regions) and the menu has one dish, “<second> with side”.
 - Grams vs mask disagreements (ground truth is the scale; `present` = served grams > 0): second: {'grams>0, pixels=0': 7, 'grams=0, pixels>0': 1}; first: {'grams>0, pixels=0': 1}.
-- Leftover heavier than served (weighing noise; kept, so % left can exceed 100): {'side': 7, 'bread': 3, 'second': 1}.
+- Leftover heavier than served (weighing noise; kept, so % left can exceed 100): {'side': 5, 'second': 1}.
 - Leftover grams with 0 g served: 5 tray-courses, 117 g in total. A dish that was not served has no percentage, so these grams are left out of per-dish numbers; that is why the dashboard's waste per tray is a little lower than the mean above.
 - 2024-07-19: bread served on only 2 of 22 trays; it stays on the menu, but no tray has every course, so the reference tray (2024-07-19_1204) shows it in text only.
 - Bread is served as 0 or 50 g ({50: 258, 0: 143}); its leftover is continuous between 0 and 50 g.

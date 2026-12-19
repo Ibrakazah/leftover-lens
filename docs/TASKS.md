@@ -125,7 +125,7 @@
        eaten_g = portion_g * (1 - min(percent_left, 100) / 100);
        new_portion_g = 75-й перцентиль eaten_g (линейная интерполяция, как numpy.percentile по умолчанию, но без numpy), округлённый до 5 г;
        saving_g_per_day = (portion_g - new_portion_g) * n_present;
-       recommendation по-английски, например: "Cut the portion from 180 g to 140 g: 3 of 4 students would still finish it. Offer seconds on request."
+       recommendation по-английски, например: "Cut the portion from 180 g to 140 g: 3 of 4 students ate no more than 140 g. Offer seconds on request."
      preference:
        saving_g_per_day = untouched_share * portion_g * n_present;
        recommendation: "Many trays come back untouched: change the recipe, replace the dish or offer a choice."
