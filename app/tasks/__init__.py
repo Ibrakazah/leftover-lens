@@ -1,6 +1,6 @@
 """Task registry. Every module in this package is imported here, so its `@register` runs.
 
-Add a task by dropping a new module next to `moderation.py` — no other file needs editing.
+Add a task by dropping a new module next to `base.py` — no other file needs editing.
 """
 
 import importlib

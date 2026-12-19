@@ -4,14 +4,10 @@ PYTHON  ?= python3
 VENV    ?= .venv
 BIN     := $(VENV)/bin
 PORT    ?= 8000
-TASK    ?= moderation
-DATASET ?= evals/datasets/moderation_sample.jsonl
-CSV     ?= ml/sample_telemetry.csv
-TARGET  ?= is_bot
 ARGS    ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev test lint typecheck check eval ml sample-data smoke docker clean
+.PHONY: help install dev test lint typecheck check eval smoke docker clean
 
 help: ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-12s %s\n", $$1, $$2}'
@@ -24,6 +20,7 @@ $(BIN)/python:
 install: $(BIN)/python ## create .venv and install runtime + ML + dev dependencies
 	$(BIN)/python -m pip install --upgrade pip
 	$(BIN)/python -m pip install -r requirements-dev.txt
+	$(BIN)/python -m playwright install chromium
 
 dev: ## run the API with auto-reload on PORT (default 8000): / playground, /docs OpenAPI
 	$(BIN)/python -m uvicorn app.main:app --reload --port $(PORT)
@@ -40,14 +37,8 @@ typecheck: ## mypy --strict
 
 check: lint typecheck test ## everything CI should run
 
-eval: ## evaluate TASK on DATASET, e.g. make eval ARGS="--limit 10 --no-cache"
-	$(BIN)/python -m evals.run_eval --task $(TASK) --dataset $(DATASET) $(ARGS)
-
-ml: ## tabular baseline, e.g. make ml CSV=data/case.csv TARGET=churned ARGS="--drop user_id"
-	$(BIN)/python -m ml.baseline --csv $(CSV) --target $(TARGET) $(ARGS)
-
-sample-data: ## regenerate the synthetic telemetry CSV
-	$(BIN)/python -m ml.make_sample_telemetry --out $(CSV)
+eval: ## FLIC harness, e.g. make eval ARGS="--split dev --limit 10"
+	$(BIN)/python -m evals.flic_eval $(ARGS)
 
 smoke: ## ONE real LLM call (needs ANTHROPIC_API_KEY or OPENAI_COMPAT_API_KEY in .env)
 	$(BIN)/python -m scripts.smoke
@@ -57,4 +48,3 @@ docker: ## build and run the API in Docker on :8000
 
 clean: ## remove caches and generated reports (keeps example.md files)
 	rm -rf .cache .pytest_cache .mypy_cache .ruff_cache
-	find evals/reports ml/reports -type f ! -name example.md -delete
