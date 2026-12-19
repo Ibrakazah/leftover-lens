@@ -1,0 +1,208 @@
+[
+  {
+    "tray_id": "2024-07-15_1222",
+    "day": "2024-07-15",
+    "image_url": "/static/samples/2024-07-15_1222.jpg",
+    "before_image_url": "/static/samples/2024-07-15_1222_before.jpg",
+    "truth": [
+      {
+        "dish_id": "2024-07-15:first",
+        "course": "first",
+        "served_g": 261.0,
+        "grams_left": 0.0
+      },
+      {
+        "dish_id": "2024-07-15:second",
+        "course": "second",
+        "served_g": 135.0,
+        "grams_left": 0.0
+      },
+      {
+        "dish_id": "2024-07-15:side",
+        "course": "side",
+        "served_g": 57.0,
+        "grams_left": 0.0
+      },
+      {
+        "dish_id": "2024-07-15:bread",
+        "course": "bread",
+        "served_g": 50.0,
+        "grams_left": 0.0
+      }
+    ]
+  },
+  {
+    "tray_id": "2024-07-19_1220",
+    "day": "2024-07-19",
+    "image_url": "/static/samples/2024-07-19_1220.jpg",
+    "before_image_url": "/static/samples/2024-07-19_1220_before.jpg",
+    "truth": [
+      {
+        "dish_id": "2024-07-19:first",
+        "course": "first",
+        "served_g": 254.0,
+        "grams_left": 3.0
+      },
+      {
+        "dish_id": "2024-07-19:second",
+        "course": "second",
+        "served_g": 57.0,
+        "grams_left": 0.0
+      },
+      {
+        "dish_id": "2024-07-19:side",
+        "course": "side",
+        "served_g": 119.0,
+        "grams_left": 119.0
+      },
+      {
+        "dish_id": "2024-07-19:bread",
+        "course": "bread",
+        "served_g": 0.0,
+        "grams_left": 0.0
+      }
+    ]
+  },
+  {
+    "tray_id": "2024-07-18_1201",
+    "day": "2024-07-18",
+    "image_url": "/static/samples/2024-07-18_1201.jpg",
+    "before_image_url": "/static/samples/2024-07-18_1201_before.jpg",
+    "truth": [
+      {
+        "dish_id": "2024-07-18:first",
+        "course": "first",
+        "served_g": 284.0,
+        "grams_left": 6.0
+      },
+      {
+        "dish_id": "2024-07-18:second",
+        "course": "second",
+        "served_g": 95.0,
+        "grams_left": 47.0
+      },
+      {
+        "dish_id": "2024-07-18:side",
+        "course": "side",
+        "served_g": 108.0,
+        "grams_left": 90.0
+      },
+      {
+        "dish_id": "2024-07-18:bread",
+        "course": "bread",
+        "served_g": 50.0,
+        "grams_left": 14.0
+      }
+    ]
+  },
+  {
+    "tray_id": "2024-07-23_1204",
+    "day": "2024-07-23",
+    "image_url": "/static/samples/2024-07-23_1204.jpg",
+    "before_image_url": "/static/samples/2024-07-23_1204_before.jpg",
+    "truth": [
+      {
+        "dish_id": "2024-07-23:first",
+        "course": "first",
+        "served_g": 162.0,
+        "grams_left": 146.0
+      },
+      {
+        "dish_id": "2024-07-23:second",
+        "course": "second",
+        "served_g": 141.0,
+        "grams_left": 41.0
+      },
+      {
+        "dish_id": "2024-07-23:bread",
+        "course": "bread",
+        "served_g": 50.0,
+        "grams_left": 0.0
+      }
+    ]
+  },
+  {
+    "tray_id": "2024-07-22_1214",
+    "day": "2024-07-22",
+    "image_url": "/static/samples/2024-07-22_1214.jpg",
+    "before_image_url": "/static/samples/2024-07-22_1214_before.jpg",
+    "truth": [
+      {
+        "dish_id": "2024-07-22:first",
+        "course": "first",
+        "served_g": 182.0,
+        "grams_left": 2.0
+      },
+      {
+        "dish_id": "2024-07-22:second",
+        "course": "second",
+        "served_g": 181.0,
+        "grams_left": 108.0
+      },
+      {
+        "dish_id": "2024-07-22:bread",
+        "course": "bread",
+        "served_g": 50.0,
+        "grams_left": 20.0
+      }
+    ]
+  },
+  {
+    "tray_id": "2024-07-17_1217",
+    "day": "2024-07-17",
+    "image_url": "/static/samples/2024-07-17_1217.jpg",
+    "before_image_url": "/static/samples/2024-07-17_1217_before.jpg",
+    "truth": [
+      {
+        "dish_id": "2024-07-17:first",
+        "course": "first",
+        "served_g": 193.0,
+        "grams_left": 9.0
+      },
+      {
+        "dish_id": "2024-07-17:second",
+        "course": "second",
+        "served_g": 68.0,
+        "grams_left": 15.0
+      },
+      {
+        "dish_id": "2024-07-17:side",
+        "course": "side",
+        "served_g": 0.0,
+        "grams_left": 0.0
+      },
+      {
+        "dish_id": "2024-07-17:bread",
+        "course": "bread",
+        "served_g": 50.0,
+        "grams_left": 50.0
+      }
+    ]
+  },
+  {
+    "tray_id": "2024-07-26_1214",
+    "day": "2024-07-26",
+    "image_url": "/static/samples/2024-07-26_1214.jpg",
+    "before_image_url": "/static/samples/2024-07-26_1214_before.jpg",
+    "truth": [
+      {
+        "dish_id": "2024-07-26:first",
+        "course": "first",
+        "served_g": 253.0,
+        "grams_left": 26.0
+      },
+      {
+        "dish_id": "2024-07-26:second",
+        "course": "second",
+        "served_g": 172.0,
+        "grams_left": 1.0
+      },
+      {
+        "dish_id": "2024-07-26:bread",
+        "course": "bread",
+        "served_g": 0.0,
+        "grams_left": 0.0
+      }
+    ]
+  }
+]

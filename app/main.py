@@ -1,4 +1,4 @@
-"""FastAPI app: /health, one router per registered task, /v1/usage, /docs, playground at /.
+"""FastAPI app: /health, /api/* (Leftover Lens), /v1/usage, /docs, the UI at / and /static.
 
 NB: no `from __future__ import annotations` here — the per-task routes annotate request
 bodies with models known only at runtime, and FastAPI must be able to evaluate them.
@@ -15,7 +15,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
+from app.api import BodySizeLimit
+from app.api import router as lens_router
 from app.config import get_settings
 from app.llm import LLMError, UsageTotals, get_llm
 from app.schemas import (
@@ -45,11 +48,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="AI Service — hackathon template",
+    title="Leftover Lens",
     version="0.1.0",
-    description="LLM-задачи для игровой студии: структурированный JSON, кэш, mock-режим, evals.",
+    description="Tray photos at the return window -> per-dish leftovers -> what the kitchen should change.",
     lifespan=lifespan,
 )
+# The last middleware added runs first: CORS wraps the size guard, so a 413 still carries CORS headers.
+app.add_middleware(BodySizeLimit)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_methods=["*"], allow_headers=["*"])
 
 
@@ -92,8 +97,12 @@ async def usage() -> UsageTotals:
     return get_llm().usage
 
 
+app.include_router(lens_router)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
 @app.get("/", include_in_schema=False)
-async def playground() -> FileResponse:
+async def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
