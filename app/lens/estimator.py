@@ -149,7 +149,8 @@ def postprocess(answer: TrayEstimate, meta: CallMeta, menu: DayMenu, mode: Mode)
     - A dish without an answer gets its course prior, present=True and needs_review, with a warning.
     - percent_left is clamped to [0, MAX_PERCENT], confidence to [0, 1]; present=False means 0 % and 0 g.
     - grams_left = percent / 100 * portion_g, rounded to 0.1 g.
-    - needs_review: confidence < REVIEW_CONFIDENCE, image_quality != "ok", or an offline answer (mock/fallback).
+    - needs_review: confidence < REVIEW_CONFIDENCE, a blurry or no-tray photo, or an offline answer (mock/fallback).
+      An "occluded" photo only warns: a covered dish is flagged through its own low confidence.
     """
     warnings: list[str] = []
     if meta.source == "mock":
@@ -170,7 +171,7 @@ def postprocess(answer: TrayEstimate, meta: CallMeta, menu: DayMenu, mode: Mode)
         else:
             matched[dish.dish_id] = item
 
-    always_review = meta.source in ("mock", "fallback") or answer.image_quality != "ok"
+    always_review = meta.source in ("mock", "fallback") or answer.image_quality in ("blurry", "no_tray")
     dishes: list[DishResult] = []
     for dish in menu.dishes:
         estimate = matched.get(dish.dish_id)

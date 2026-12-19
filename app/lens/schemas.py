@@ -79,11 +79,11 @@ class DayInfo(Contract):
 
 class DishEstimate(BaseModel):
     dish_id: str = Field(description="dish_id exactly as given in the menu.")
-    present: bool = Field(description="True if a plate or item of this dish is on the tray.")
+    present: bool = Field(description="True if this dish was served on this tray (rules per mode in the prompt).")
     evidence: str = Field(description="What you see for this dish, at most 120 characters.")
     percent_left: int = Field(
-        description="Food left, % of the reference portion (reference mode) or of the served food (paired). "
-        "0 = clean plate, 100 = untouched. 0 when present is false."
+        description="Food left by weight. reference: % of the standard portion shown in Image 1 (can exceed "
+        "100). paired: % of what this tray was served (100 = untouched). 0 = nothing left; 0 when present is false."
     )
     confidence: float = Field(description="0 to 1.")
 
@@ -177,7 +177,9 @@ class DishDayStats(Contract):
     recommendation: str | None = None
     new_portion_g: float | None = Field(default=None, description="P75 of eaten grams, for 'portion'.")
     saving_g_per_day: float | None = None
-    saving_money_per_month: float | None = None
+    saving_money_per_month: float | None = Field(
+        default=None, description="saving_g_per_day at the cost per kg, times the serving days in a month."
+    )
     scale_diagnosis: Diagnosis | None = Field(default=None, description="Ground truth, shown next to the model's.")
     scale_mean_left_pct: float | None = None
 
@@ -227,7 +229,7 @@ class ModeMetrics(Contract):
     failure_rate: float = Field(description="Trays whose call failed; they are not in the MAE.")
     review_share: float
     mae_g: float = Field(description="Mean absolute error per dish, grams.")
-    mae_g_ci: tuple[float, float] = Field(description="95% bootstrap interval, resampling trays.")
+    mae_g_ci: tuple[float, float] = Field(description="95% bootstrap interval: days, then trays within each day.")
     skill_vs_zero: float = Field(description="1 - MAE / MAE(predict 0).")
     mae_g_big: float = Field(description="MAE on dishes with >= 10% of the portion left.")
     n_items_big: int
@@ -237,7 +239,7 @@ class ModeMetrics(Contract):
     present_acc: float
     mae_pct: float
     per_course: dict[str, CourseMetrics]
-    cost_per_tray_usd: float | None = Field(default=None, description="Live calls only.")
+    cost_per_tray_usd: float | None = Field(default=None, description="Live calls, billed failures included.")
     latency_p50_ms: float | None = Field(default=None, description="Live calls only.")
 
 
