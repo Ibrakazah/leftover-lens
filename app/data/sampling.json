@@ -1,0 +1,42 @@
+{
+ "points": [
+  {
+   "k": 3,
+   "mean_abs_err_g_per_tray": 12.119507867958758,
+   "p90_abs_err_g_per_tray": 27.103333333333286,
+   "diagnosis_agreement": 0.6856714285714286,
+   "n_dish_days": 70
+  },
+  {
+   "k": 5,
+   "mean_abs_err_g_per_tray": 9.41046493828068,
+   "p90_abs_err_g_per_tray": 22.24444444444444,
+   "diagnosis_agreement": 0.7287,
+   "n_dish_days": 70
+  },
+  {
+   "k": 8,
+   "mean_abs_err_g_per_tray": 7.424045237458182,
+   "p90_abs_err_g_per_tray": 17.7,
+   "diagnosis_agreement": 0.7633714285714286,
+   "n_dish_days": 70
+  },
+  {
+   "k": 10,
+   "mean_abs_err_g_per_tray": 6.552652156721319,
+   "p90_abs_err_g_per_tray": 15.799999999999999,
+   "diagnosis_agreement": 0.7853428571428571,
+   "n_dish_days": 70
+  },
+  {
+   "k": 15,
+   "mean_abs_err_g_per_tray": 5.332647060049824,
+   "p90_abs_err_g_per_tray": 13.042919254658383,
+   "diagnosis_agreement": 0.8187428571428571,
+   "n_dish_days": 70
+  }
+ ],
+ "repeats": 1000,
+ "seed": 7,
+ "conclusion": "About 103 trays per dish are needed for the dish-day mean to be within +-5 g per tray in 90% of draws (15 trays give a p90 error of 13.0 g; extrapolated with the 1/sqrt(k) law)."
+}
