@@ -1,4 +1,5 @@
 # Only app/ and the dependency files are needed at runtime: keeps the upload and the function small.
+# Leading slashes anchor to the repo root: a bare "data/" would also drop app/data/ (the app's JSON data).
 .env
 .env.*
 !.env.example
@@ -8,14 +9,15 @@
 .ruff_cache/
 .pytest_cache/
 __pycache__/
-.claude/
-data/
-docs/
-evals/
-scripts/
-tests/
-Dockerfile
-docker-compose.yml
-Makefile
-requirements-dev.txt
-requirements-ml.txt
+/.claude/
+/.vercel/
+/data/
+/docs/
+/evals/
+/scripts/
+/tests/
+/Dockerfile
+/docker-compose.yml
+/Makefile
+/requirements-dev.txt
+/requirements-ml.txt
