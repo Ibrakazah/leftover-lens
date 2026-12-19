@@ -69,12 +69,20 @@ class DiskCache:
         return data
 
     def set(self, key: str, value: dict[str, Any]) -> None:
+        """Store an answer. A cache is optional: a failed write (read-only disk on a serverless host, a full
+        disk) is logged and ignored, so an answer that was already paid for still reaches the caller."""
         if not self.enabled:
             return
         path = self._path(key)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # Atomic write: concurrent batch requests never observe a half-written file.
-        fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(value, fh, ensure_ascii=False, indent=2)
-        os.replace(tmp, path)
+        tmp: str | None = None
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # Atomic write: concurrent batch requests never observe a half-written file.
+            fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(value, fh, ensure_ascii=False, indent=2)
+            os.replace(tmp, path)
+        except OSError as exc:
+            log.warning("cache write skipped for %s: %s", path, exc)
+            if tmp is not None:
+                Path(tmp).unlink(missing_ok=True)

@@ -287,3 +287,14 @@ def test_anthropic_error_mapping(response: dict[str, Any], status: int, error: t
         run(provider.complete(request))
     if status == 429:
         assert getattr(excinfo.value, "retry_after", None) == 3.0
+
+
+def test_a_failed_cache_write_does_not_lose_the_answer(tmp_path: Path) -> None:
+    """A read-only disk (serverless host) must not turn a paid answer into an error."""
+    from app.llm.cache import DiskCache
+
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x", encoding="utf-8")  # the cache root is a file, so mkdir fails
+    cache = DiskCache(blocker / "llm", enabled=True)
+    cache.set("ab" + "0" * 62, {"answer": 1})  # must not raise
+    assert cache.get("ab" + "0" * 62) is None

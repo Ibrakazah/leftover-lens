@@ -1,0 +1,21 @@
+# Only app/ and the dependency files are needed at runtime: keeps the upload and the function small.
+.env
+.env.*
+!.env.example
+.venv/
+.cache/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+__pycache__/
+.claude/
+data/
+docs/
+evals/
+scripts/
+tests/
+Dockerfile
+docker-compose.yml
+Makefile
+requirements-dev.txt
+requirements-ml.txt
