@@ -9,6 +9,8 @@ const PASS_THROUGH_MAX_BYTES = 1.5 * 1024 * 1024;
 const SCAN_TIMEOUT_MS = 55 * 1000;
 /* Phrase of the live dashboard note when money uses the menu's own prices (app/api.py MENU_PRICE_NOTE). */
 const MENU_PRICE_NOTE = "from the menu's cost per portion";
+/* README section on running the app, with your own OpenRouter key: live estimates need one. */
+const OWN_KEY_URL = "https://github.com/Ibrakazah/leftover-lens#run-it-with-your-own-key";
 const state = { source: "flic_scale", day: null, mode: "reference" };
 /* Navigation counter: a screen whose data arrives after the user moved on must not replace the new screen. */
 let navSeq = 0;
@@ -54,17 +56,29 @@ async function api(path, options, timeoutMs) {
     }
     if (!response.ok) {
       let detail = null;
+      let failure = null;
       try {
         const body = await response.json();
         if (typeof body.detail === "string") detail = body.detail;
         else if (body.detail) detail = JSON.stringify(body.detail);
+        /* Our daily cap (429) and a failed model call (502) explain themselves (app/llm/failures.py). */
+        if (body.failure && typeof body.failure === "object") failure = body.failure;
       } catch (_) { /* not JSON: use the readable text below */ }
-      throw new Error(`${response.status}: ${detail || statusText(response.status)}`);
+      const error = new Error(`${response.status}: ${detail || statusText(response.status)}`);
+      error.failure = failure;
+      throw error;
     }
     return await response.json();
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/* GET /health once per page load (the station's mode banner and the footer); null when it fails. */
+let healthPromise = null;
+function getHealth() {
+  if (!healthPromise) healthPromise = api("/health").catch(() => { healthPromise = null; return null; });
+  return healthPromise;
 }
 
 const fmt = (n, digits = 0) => (n === null || n === undefined ? "-" : Number(n).toFixed(digits));
@@ -136,27 +150,20 @@ function leftClass(p) {
   return p >= 60 ? "high" : p >= 25 ? "mid" : "";
 }
 
-/* Why the model call failed, in a few words (the full reason is in meta.error). */
-function failureReason(error) {
-  const text = String(error || "");
-  if (/\b402\b|payment required|credits/i.test(text)) return "no credits (402)";
-  if (/\b429\b|rate limit|quota/i.test(text)) return "rate limit or daily quota (429)";
-  if (/deadline|timeout|timed out/i.test(text)) return "timeout";
-  if (/\b40[13]\b|auth|api key|permission/i.test(text)) return "provider rejected the key";
-  if (/refus|content filter/i.test(text)) return "the model refused";
-  if (/LLMOutputError|does not match|not json|truncated|empty answer/i.test(text)) return "unusable answer";
-  return "provider error";
-}
-
-/* A live "llm" answer costs money now; cache hits, mocks and saved samples are free. A fallback is never
-   called free: unusable answers before it may have been billed. */
+/* A live "llm" answer costs money now; cache hits, mocks and saved samples are free. A fallback is not called
+   free unless the model is: on a paid model, unusable answers before it may have been billed. */
 function costLine(scan) {
   const meta = scan.meta;
   const usd = meta.cost_usd === null || meta.cost_usd === undefined ? null : `$${Number(meta.cost_usd).toFixed(4)}`;
   const model = `model ${meta.model}`;
-  if (meta.source === "mock") return `Free: no model call (mock data) - ${model}`;
+  if (meta.source === "mock") return scan.tray_id ? "Free: placeholder values, no model call" : "Free: no model call";
   if (meta.source === "fallback") {
-    return `Model call failed (${failureReason(meta.error)}): typical leftovers are shown - ${usd ? `billed ${usd}` : "no known cost"} - ${model}`;
+    const tries = meta.attempts ? ` after ${meta.attempts} attempt${meta.attempts === 1 ? "" : "s"}` : "";
+    let billed = "cost unknown";
+    if (meta.cost_usd > 0) billed = `billed ${usd}`;
+    else if (meta.cost_usd === 0) billed = "nothing billed";
+    else if (String(meta.model).endsWith(":free")) billed = "nothing billed (free model)";
+    return `Model call failed${tries}: ${billed} - ${model}`;
   }
   if (scan.tray_id) {
     return `Free: saved estimate, no model call now - made earlier by ${meta.model}${usd ? ` for ${usd}` : ""} in ${fmt(meta.latency_ms)} ms`;
@@ -165,55 +172,187 @@ function costLine(scan) {
   return `Cost ${usd || "n/a"} - latency ${fmt(meta.latency_ms)} ms - ${model}`;
 }
 
-function trayCard(scan) {
+function ownKeyLink(className) {
+  return el("a", { class: className || null, href: OWN_KEY_URL, target: "_blank", rel: "noopener", text: "Run it with your own key" });
+}
+
+/* Scroll to the sample trays and put the keyboard focus on the first one. */
+function goToSamples() {
+  const box = document.getElementById("samples");
+  if (!box) return;
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+  const first = box.querySelector(".thumb");
+  if (first) first.focus({ preventScroll: true });
+}
+
+function noticeActions() {
+  return el("div", { class: "row notice-actions" },
+    el("button", { type: "button", class: "secondary", text: "Try a sample tray", onclick: goToSamples }),
+    ownKeyLink("btn secondary"));
+}
+
+/* No model answer: the server's words (app/llm/failures.py) for what happened, when it may work again, what to do. */
+function failureNotice(notice) {
+  const line = (label, text) => (text ? el("p", {}, el("b", { text: `${label}: ` }), text) : null);
+  return el("div", { class: "notice bad", role: "alert" },
+    el("p", { class: "notice-title" }, el("strong", { text: notice.title })),
+    line("What happened", notice.happened),
+    line("When it may work again", notice.retry),
+    line("What to do now", notice.advice),
+    noticeActions());
+}
+
+/* A fallback scan from a server that did not explain it (it always does: this is only a safety net). */
+const UNEXPLAINED_FAILURE = {
+  title: "The model call failed",
+  happened: "The model gave no answer, so this scan has no estimate.",
+  retry: null,
+  advice: "Try again, or try a sample tray.",
+};
+
+function plainNotice(title, text, actions) {
+  return el("div", { class: "notice" },
+    el("p", { class: "notice-title" }, el("strong", { text: title })),
+    el("p", { text }),
+    actions || null);
+}
+
+function techDetails(text) {
+  return el("details", { class: "fold" }, el("summary", { text: "Technical details" }), el("p", { class: "muted tech", text }));
+}
+
+function dishRow(d) {
+  const left = Math.max(0, Math.min(100, d.percent_left));
+  return el("div", { class: "dish" },
+    el("div", { class: "dish-head" },
+      el("strong", { text: d.name }),
+      el("span", {}, `${fmt(d.percent_left)}% left, ~${fmt(d.grams_left)} g`)),
+    el("div", { class: `bar ${leftClass(left)}`, role: "img", "aria-label": `${fmt(left)} percent left` },
+      el("span", { style: `width:${left}%` })),
+    el("div", { class: "row" },
+      badge(`confidence ${fmt(d.confidence, 2)}`, "neutral"),
+      d.needs_review ? badge("needs review", "warn") : null,
+      d.present ? null : badge("not on tray", "neutral")),
+    el("div", { class: "evidence", text: d.evidence }));
+}
+
+/* Course priors, not an estimate: a plain list, folded under a label that says so (no bars, no badges). */
+function typicalFold(scan) {
+  const shown = scan.dishes.filter((d) => d.present || d.needs_review);
+  return el("details", { class: "fold typical" },
+    el("summary", { text: "Typical values, not an estimate" }),
+    el("ul", {}, shown.map((d) => el("li", { text: `${d.name}: typically ${fmt(d.percent_left)}% left (about ${fmt(d.grams_left)} g)` }))),
+    el("p", { class: "muted", text: "Median leftover per course on the FLIC dev days." }),
+    scan.warnings.map((w) => el("p", { class: "muted", text: w })));
+}
+
+/* A sample tray's grams from the FLIC scale: real numbers with or without the model's saved answer. */
+function scaleWeights(scan, sample) {
+  const names = Object.fromEntries(scan.dishes.map((d) => [d.dish_id, d.name]));
+  const rows = sample.truth.map((t) => [
+    names[t.dish_id] || t.course,
+    t.served_g > 0 ? `${fmt(t.grams_left)} g of ${fmt(t.served_g)} g` : "not served",
+  ]);
+  return el("div", { id: "scale-weights" },
+    el("h2", { text: "What the scale weighed" }),
+    table(["Dish", "Left"], rows, 1),
+    el("p", { class: "muted", text: "Weighed by the FLIC canteen before and after the meal. Not a model estimate." }));
+}
+
+function sourceBadge(meta, sample) {
+  if (sample && meta.source === "mock") return badge("no saved answer", "neutral");
+  if (sample && (meta.source === "cache" || meta.source === "llm")) return badge("saved answer");
+  return badge(meta.source, meta.source === "fallback" ? "bad" : meta.source === "mock" ? "warn" : "");
+}
+
+/* sample: the SampleTray of a sample scan (its scale grams), undefined for a live scan. */
+function trayCard(scan, sample) {
   const meta = scan.meta;
-  const sourceKind = meta.source === "fallback" ? "bad" : meta.source === "mock" ? "warn" : "";
   const head = el("div", { class: "row" },
     el("h2", { text: scan.tray_id ? `Tray ${scan.tray_id}` : "Tray" }),
-    badge(meta.source, sourceKind),
+    sourceBadge(meta, sample),
     scan.tray_id ? badge("sample", "neutral") : null,
     badge(scan.mode, "neutral"),
     badge(scan.day, "neutral"));
-  const dishes = scan.dishes.filter((d) => d.present || d.needs_review).map((d) => {
-    const left = Math.max(0, Math.min(100, d.percent_left));
-    return el("div", { class: "dish" },
-      el("div", { class: "dish-head" },
-        el("strong", { text: d.name }),
-        el("span", {}, `${fmt(d.percent_left)}% left, ~${fmt(d.grams_left)} g`)),
-      el("div", { class: `bar ${leftClass(left)}`, role: "img", "aria-label": `${fmt(left)} percent left` },
-        el("span", { style: `width:${left}%` })),
-      el("div", { class: "row" },
-        badge(`confidence ${fmt(d.confidence, 2)}`, "neutral"),
-        d.needs_review ? badge("needs review", "warn") : null,
-        d.present ? null : badge("not on tray", "neutral")),
-      el("div", { class: "evidence", text: d.evidence }));
-  });
-  const absent = scan.dishes.filter((d) => !d.present && !d.needs_review);
   const parts = [head];
-  if (scan.image_quality !== "ok") parts.push(banner(`Image quality: ${scan.image_quality}. Retake the photo if possible.`));
-  parts.push(...dishes);
-  if (absent.length) parts.push(el("p", { class: "muted", text: `Not on tray: ${absent.map((d) => d.name).join(", ")}` }));
-  if (scan.unknown_items.length) {
-    const list = el("ul", {}, scan.unknown_items.map((item) => el("li", { text: item })));
-    parts.push(el("h2", { text: "Unknown items" }), list);
+  if (meta.source === "fallback" || meta.source === "mock") {
+    if (meta.source === "fallback") parts.push(failureNotice(meta.failure || UNEXPLAINED_FAILURE));
+    else if (scan.tray_id) {
+      parts.push(plainNotice("No saved model answer for this sample", sample
+        ? "What the scale weighed is below. Typical leftovers per course are folded under it."
+        : "Typical leftovers per course are folded below."));
+    } else {
+      parts.push(plainNotice("No estimate: this demo runs without an AI key",
+        "The photo was not sent to any model. Typical leftovers per course are folded below.", noticeActions()));
+    }
+    if (sample) parts.push(scaleWeights(scan, sample));
+    parts.push(typicalFold(scan));
+    if (meta.error) parts.push(techDetails(meta.error));
+  } else {
+    const shown = scan.dishes.filter((d) => d.present || d.needs_review);
+    const absent = scan.dishes.filter((d) => !d.present && !d.needs_review);
+    if (scan.image_quality !== "ok") parts.push(banner(`Image quality: ${scan.image_quality}. Retake the photo if possible.`));
+    parts.push(...shown.map(dishRow));
+    if (absent.length) parts.push(el("p", { class: "muted", text: `Not on tray: ${absent.map((d) => d.name).join(", ")}` }));
+    if (scan.unknown_items.length) {
+      const list = el("ul", {}, scan.unknown_items.map((item) => el("li", { text: item })));
+      parts.push(el("h2", { text: "Unknown items" }), list);
+    }
+    scan.warnings.forEach((w) => parts.push(banner(w)));
+    if (sample) parts.push(scaleWeights(scan, sample));
   }
-  scan.warnings.forEach((w) => parts.push(banner(w)));
   parts.push(el("p", { class: "muted", id: "tray-cost", text: costLine(scan) }));
   return el("section", { class: "card", id: "tray-card" }, parts);
+}
+
+/* A scan refused or failed with an explanation in the error body (our daily cap: 429; no fallback: 502). */
+function failureCard(notice, detail) {
+  return el("section", { class: "card", id: "scan-failure" },
+    el("h2", { text: "No estimate for this tray" }),
+    failureNotice(notice),
+    detail ? techDetails(detail) : null);
+}
+
+function noKeyBanner() {
+  return el("div", { class: "banner info", id: "no-key-banner" },
+    "This demo has no AI key, so a live scan shows typical values, not an estimate. ",
+    "Live estimates need your own OpenRouter key, and its free quota can run out. ",
+    ownKeyLink());
+}
+
+/* "2024-07-17 and 2024-07-18": the days the sample trays come from. */
+function dayList(samples) {
+  const days = [...new Set(samples.map((s) => s.day))].sort();
+  return days.length > 1 ? `${days.slice(0, -1).join(", ")} and ${days[days.length - 1]}` : days.join("");
+}
+
+const COURSE_BADGES = { first: "first course", second: "main course", side: "side dish", bread: "bread", other: "other dish" };
+const SOURCE_BADGES = { flic_scale: "weighed", flic_model: "model estimate", live: "live scans" };
+const COURSE_WORDS = { first: "first course", second: "main", side: "side", bread: "bread", other: "other dish" };
+
+/* What a sample tray shows, from the scale's grams: "nearly clean", "side untouched" or "main: 70 g left". */
+function sampleCaption(sample) {
+  const served = sample.truth.filter((t) => t.served_g > 0);
+  if (!served.length) return sample.tray_id;
+  if (served.reduce((sum, t) => sum + t.grams_left, 0) < 15) return "nearly clean";
+  const most = served.reduce((a, b) => (b.grams_left > a.grams_left ? b : a));
+  const course = COURSE_WORDS[most.course] || most.course;
+  return most.grams_left >= 0.9 * most.served_g ? `${course} untouched` : `${course}: ${fmt(most.grams_left)} g left`;
 }
 
 async function renderStation() {
   const show = screen();
   show(el("h1", { text: "Return station" }), loading());
-  let days, samples;
+  let days, samples, health;
   try {
-    [days, samples] = await Promise.all([api("/api/days"), api("/api/samples")]);
+    [days, samples, health] = await Promise.all([api("/api/days"), api("/api/samples"), getHealth()]);
   } catch (err) {
     show(el("h1", { text: "Return station" }), banner(err.message, "error"));
     return;
   }
   const dayOptions = days.map((d) => [d.day, d.day === "live" ? "Live menu" : `${d.day}${d.weekday ? ` (${d.weekday})` : ""}`]);
   if (!state.day || !dayOptions.some(([v]) => v === state.day)) state.day = (days.find((d) => d.split !== "live") || days[0]).day;
+  const sampleById = Object.fromEntries(samples.map((s) => [s.tray_id, s]));
 
   const result = el("div", { id: "result" });
   const status = el("p", { class: "muted", id: "status", "aria-live": "polite" });
@@ -231,12 +370,12 @@ async function renderStation() {
     try {
       const scan = await task();
       if (mine !== latest) return;
-      result.replaceChildren(trayCard(scan));
+      result.replaceChildren(trayCard(scan, scan.tray_id ? sampleById[scan.tray_id] : undefined));
       status.textContent = "";
     } catch (err) {
       if (mine !== latest) return;
       status.textContent = "";
-      result.replaceChildren(banner(err.message, "error"));
+      result.replaceChildren(err.failure ? failureCard(err.failure, err.message) : banner(err.message, "error"));
     }
     /* On a phone the card lands below the samples, off screen: bring it into view. */
     if (result.isConnected) result.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -267,35 +406,42 @@ async function renderStation() {
     const thumb = el("img", { alt: "", loading: "lazy", src: sample.image_url });
     const holder = el("div", {}, thumb);
     thumb.addEventListener("error", () => holder.replaceChildren(el("div", { class: "ph", text: "no photo" })));
-    return el("button", { class: "thumb secondary", type: "button", title: `Scan sample ${sample.tray_id}`,
+    return el("button", { class: "thumb secondary", type: "button", title: `Scan sample ${sample.tray_id}`, "data-tray": sample.tray_id,
       onclick: () => run(() => api(`/api/samples/${encodeURIComponent(sample.tray_id)}/scan`, { method: "POST" })) },
-      holder, el("div", { text: sample.tray_id }));
+      holder, el("div", { text: sampleCaption(sample) }));
   }));
 
-  show(
+  /* Without a key the page says so up front; with a free model, that its daily quota can run out. */
+  const freeModel = health && !health.mock && String(health.model || "").endsWith(":free");
+  show(...[
     el("h1", { text: "Return station" }),
+    health && health.mock ? noKeyBanner() : null,
     el("section", { class: "card" },
       el("div", { class: "row" },
         select(dayOptions, state.day, (v) => { state.day = v; }, "Menu day"),
         select([["reference", "Reference tray"], ["paired", "Paired (before + after)"]], state.mode,
           (v) => { state.mode = v; syncMode(); }, "Mode")),
       el("p", { class: "muted", text: "Frame the tray only - no faces" }),
+      freeModel ? el("p", { class: "muted", id: "quota-note", text: `Live scans use a free model (${health.model}): its daily quota can run out. Sample trays never call the model.` }) : null,
       el("div", { class: "row" },
         beforeLabel,
         el("label", {}, "Photo after the meal", fileInput)),
       status),
-    el("section", { class: "card" },
+    el("section", { class: "card", id: "samples" },
       el("h2", { text: "Try a sample" }),
-      el("p", { class: "muted", text: "Instant and free: shows a prepared estimate for a real canteen tray." }),
-      samples.length ? gallery : el("p", { class: "muted", text: "No samples available." })),
-    result);
+      el("p", { class: "muted", text: samples.length
+        ? `Real test-day trays, ${dayList(samples)}, with the scale's weights. No model call.`
+        : "No samples available." }),
+      samples.length ? gallery : null),
+    result,
+  ].filter(Boolean));
   syncMode();
 }
 
 /* ---------- dashboard ---------- */
 
 function diagnosisBadge(diagnosis) {
-  const label = { preference: "not liked", portion: "portion too big", ok: "ok", insufficient_data: "not enough data" }[diagnosis] || diagnosis;
+  const label = { preference: "not liked", portion: "portion too large", ok: "ok", insufficient_data: "not enough data" }[diagnosis] || diagnosis;
   const kind = { preference: "bad", portion: "warn", ok: "", insufficient_data: "neutral" }[diagnosis];
   return badge(label, kind);
 }
@@ -326,7 +472,7 @@ async function renderDashboard() {
   const menuPriced = source === "live" && (data.note || "").includes(MENU_PRICE_NOTE);
   nodes.push(
     el("div", { class: "kpis", style: "margin-top:12px" },
-      kpi(noData ? "-" : `${fmt(t.waste_g / 1000, 1)} kg`, `wasted over ${t.n_days} day(s)`),
+      kpi(noData ? "-" : `${fmt(t.waste_g / 1000, 1)} kg`, `wasted over ${t.n_days} ${t.n_days === 1 ? "day" : "days"}`),
       kpi(noData ? "-" : pct(t.waste_share), "share of served food"),
       kpi(noData ? "-" : `${fmt(t.waste_g_per_tray)} g`, "waste per tray"),
       kpi(noData ? "-" : money(t.money_per_month),
@@ -377,28 +523,32 @@ async function renderDish(dishId) {
     return;
   }
   const max = Math.max(1, ...d.histogram);
-  const cols = d.histogram.map((n, i) => el("div", { class: "col", title: `${i * 10}-${i * 10 + 10}%: ${n} trays` },
+  const cols = d.histogram.map((n, i) => el("div", { class: "col", title: `${i * 10}-${i * 10 + 10}%: ${n} ${n === 1 ? "tray" : "trays"}` },
     el("span", { text: n }),
     el("span", { class: "fill", style: `height:${(n / max) * 100}%` })));
   const axis = d.histogram.map((_, i) => el("span", { text: `${i * 10}` }));
   const none = d.n_present === 0; /* no usable estimate: show "-", not zeros that read as "all eaten" */
   const stats = [
     ["Trays with this dish", d.n_present], ["Standard portion", `${fmt(d.portion_g)} g`],
-    ["Mean left", none ? "-" : `${fmt(d.mean_left_pct, 1)}%`], ["Untouched (>= 80% left)", none ? "-" : pct(d.untouched_share)],
+    ["Mean left", none ? "-" : `${fmt(d.mean_left_pct, 1)}%`], ["Untouched (≥ 80% left)", none ? "-" : pct(d.untouched_share)],
     ["Waste", none ? "-" : `${fmt(d.waste_g / 1000, 2)} kg`], ["Waste per tray", none ? "-" : `${fmt(d.waste_g_per_tray)} g`],
   ];
   if (d.scale_diagnosis) stats.push(["Scale diagnosis", d.scale_diagnosis], ["Scale mean left", `${fmt(d.scale_mean_left_pct, 1)}%`]);
   const advice = [];
   if (d.recommendation) advice.push(el("p", { text: d.recommendation }));
   if (d.new_portion_g) advice.push(el("p", { class: "muted", text: `Suggested portion: ${fmt(d.new_portion_g)} g` }));
-  /* The saving is for one day this dish is served: most dishes are not served every day, so no monthly figure. */
+  /* The saving is for one day this dish is served: most dishes are not served every day, so no monthly figure.
+     A portion cut saves at most this much: the scale's leftovers include bones, skin and peels. */
   if (d.saving_g_per_day) {
     const perDay = (d.saving_g_per_day / 1000) * data.totals.cost_per_kg;
-    advice.push(el("p", { class: "muted", text: `Saves about ${fmt(d.saving_g_per_day / 1000, 2)} kg, about ${money(perDay)}, each day it is served` }));
+    const priced = source === "live" && (data.note || "").includes(MENU_PRICE_NOTE);
+    const perKg = `${priced ? "" : "an assumed "}$${fmt(data.totals.cost_per_kg, 2)}/kg`;
+    /* An upper bound for both fixes: a cut also removes bones and peels, and a new recipe may still be left. */
+    advice.push(el("p", { class: "muted", text: `Would save up to about ${fmt(d.saving_g_per_day / 1000, 2)} kg each day it is served: about ${money(perDay)} at ${perKg}.` }));
   }
   show(back,
     el("h1", { text: d.name }),
-    el("div", { class: "row" }, diagnosisBadge(d.diagnosis), badge(d.course, "neutral"), badge(d.day, "neutral"), badge(source, "neutral")),
+    el("div", { class: "row" }, diagnosisBadge(d.diagnosis), badge(COURSE_BADGES[d.course] || d.course, "neutral"), badge(d.day, "neutral"), badge(SOURCE_BADGES[source] || source, "neutral")),
     el("section", { class: "card", style: "margin-top:12px" }, table(["Stat", "Value"], stats.map(([k, v]) => [k, String(v)]), 1)),
     el("section", { class: "card" },
       el("h2", { text: "How much was left (number of trays per 10% bin)" }),
@@ -478,10 +628,12 @@ async function renderAccuracy() {
     show(head, banner(err.message, "error"));
     return;
   }
-  const nodes = [head];
+  /* The placeholder report's numbers are made up: show none of them before the evaluation is published. */
   if (report.is_placeholder) {
-    nodes.push(banner("Placeholder numbers: the evaluation on the FLIC test trays has not been run yet. Do not quote these values."));
+    show(head, banner("No model results yet: the evaluation has not been published."));
+    return;
   }
+  const nodes = [head];
   nodes.push(el("p", { class: "muted", text: `Model ${report.model} - prompt ${report.prompt_version} - ${report.split} split - ${report.generated_at}` }));
   const usd = (v) => (v === null || v === undefined ? "-" : `$${Number(v).toFixed(4)}`);
   const ms = (v) => (v === null || v === undefined ? "-" : `${fmt(v)} ms`);
@@ -682,10 +834,11 @@ async function photoNote() {
   const note = document.getElementById("photo-note");
   if (!note) return;
   try {
-    const health = await api("/health");
+    const health = await getHealth();
+    if (!health) return; /* keep the static text */
     const sent = health.mock
       ? "Mock mode: tray photos are not sent to any model."
-      : `Tray photos are sent to the model provider (${health.model_host || health.provider}) for the estimate.`;
+      : `Tray photos are sent to the model provider${health.model_host ? ` (${health.model_host})` : ""} for the estimate.`;
     const kept = health.keep_photos
       ? "Photos of live-menu scans are kept on this server."
       : "They are not stored.";

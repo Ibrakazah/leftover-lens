@@ -18,10 +18,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import BodySizeLimit
+from app.api import BodySizeLimit, ScanRefused
 from app.api import router as lens_router
 from app.config import Settings, get_settings
 from app.llm import LLMError, UsageTotals, get_llm
+from app.llm.failures import explain_failure
 from app.schemas import (
     MAX_BATCH_ITEMS,
     BatchItem,
@@ -60,8 +61,24 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_me
 
 
 @app.exception_handler(LLMError)
-async def llm_error_handler(_: Request, exc: LLMError) -> JSONResponse:
-    return JSONResponse(status_code=502, content={"detail": f"{type(exc).__name__}: {exc}"})
+async def llm_error_handler(request: Request, exc: LLMError) -> JSONResponse:
+    """A failed model call without fallback (LLM_DEGRADE_ON_ERROR=false): 502. On /api routes the body also
+    carries the reason in the station's words ("failure")."""
+    detail = f"{type(exc).__name__}: {exc}"
+    content: dict[str, Any] = {"detail": detail}
+    if request.url.path.startswith("/api/"):
+        content["failure"] = explain_failure(detail, model=get_settings().llm_model).model_dump(mode="json")
+    return JSONResponse(status_code=502, content=content)
+
+
+@app.exception_handler(ScanRefused)
+async def scan_refused_handler(_: Request, exc: ScanRefused) -> JSONResponse:
+    """A refused scan (our daily cap): the usual {"detail"} plus the station's notice ("failure")."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail, "failure": exc.failure.model_dump(mode="json")},
+        headers=exc.headers,
+    )
 
 
 def _model_host(current: Settings) -> str:

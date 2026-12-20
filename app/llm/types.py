@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.config import Effort
+from app.llm.failures import FailureNotice
 
 Source = Literal["llm", "cache", "mock", "fallback"]
 """Where an answer came from: a live call, the disk cache, mock mode, or the heuristic after an error."""
@@ -72,6 +73,11 @@ class CallMeta(BaseModel):
         ),
     )
     error: str | None = Field(default=None, description="Why the heuristic was used (source=fallback).")
+    failure: FailureNotice | None = Field(
+        default=None,
+        description="`error` in plain words: what happened, when it may work again, what to do. Set by the scan "
+        "route on a fallback (app.llm.failures).",
+    )
 
 
 @dataclass(frozen=True, slots=True)

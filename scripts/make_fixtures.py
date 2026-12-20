@@ -16,6 +16,7 @@ from pathlib import Path
 from pydantic import BaseModel, TypeAdapter
 
 from app.lens import flic
+from app.lens.diagnosis import WEIGHED_AS_IS
 from app.lens.estimator import estimate_tray
 from app.lens.schemas import (
     AccuracyReport,
@@ -83,7 +84,8 @@ def main() -> None:
     dump("menu", menu)
 
     scan = asyncio.run(estimate_tray(b"", menu, "reference", reference_image=b""))
-    dump("scan", scan.model_copy(update={"scan_id": "fixture0001"}))
+    meta = scan.meta.model_copy(update={"latency_ms": 0.0})  # a measured time would change on every run
+    dump("scan", scan.model_copy(update={"scan_id": "fixture0001", "meta": meta}))
 
     trays = [t for t in flic.load_trays() if t.day == DAY][:2]
     samples = [
@@ -141,7 +143,7 @@ def main() -> None:
             histogram=[7, 3, 2, 2, 1, 1, 1, 1, 0, 2],
             diagnosis="portion",
             recommendation="Cut the portion from 118 g to 95 g: 3 of 4 students ate no more than 95 g. "
-            "Offer seconds on request.",
+            f"Offer seconds on request. {WEIGHED_AS_IS}",
             new_portion_g=95.0,
             saving_g_per_day=460.0,
             saving_money_per_month=30.4,

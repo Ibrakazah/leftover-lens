@@ -32,10 +32,21 @@ h2 { font-size: 1.1rem; margin: 20px 0 8px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
 select, input[type=text], input[type=number], input[type=file] { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-height: 40px; max-width: 100%; }
 button, .btn { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; min-height: 40px; }
-button.secondary { background: #fff; color: var(--accent); }
+button.secondary, .btn.secondary { background: #fff; color: var(--accent); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 button:disabled { opacity: 0.5; cursor: default; }
 .banner { border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px; background: var(--warn-soft); color: #6b3f06; border: 1px solid #ecd2a2; }
 .banner.error { background: var(--bad-soft); color: var(--bad); border-color: #e7b9b2; }
+.banner.info { background: var(--accent-soft); color: var(--ink); border-color: #bcd8cb; }
+/* A scan without a model answer: what happened, when it may work again, what to do (and two ways out). */
+.notice { border-left: 4px solid var(--warn); background: #fdf8ef; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.notice.bad { border-left-color: var(--bad); background: #fcf3f1; }
+.notice p { margin: 6px 0; }
+.notice .notice-title { margin-top: 0; font-size: 1.02rem; }
+.notice-actions { margin-top: 10px; }
+details.fold { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+details.fold > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; padding: 4px 0; }
+.tech { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; overflow-wrap: anywhere; }
 .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.78rem; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
 .badge.bad { background: var(--bad-soft); color: var(--bad); }

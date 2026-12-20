@@ -187,6 +187,20 @@ def test_dashboard_static_sources(client: TestClient) -> None:
     assert client.get("/api/dashboard", params={"source": "bogus"}).status_code == 422
 
 
+def test_model_dashboard_shows_no_numbers_before_the_test_run(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(api, "DATA_DIR", tmp_path)  # no dashboard_flic_model.json: only the made-up fixture exists
+    board = DashboardData.model_validate(client.get("/api/dashboard", params={"source": "flic_model"}).json())
+    assert board.source == "flic_model" and board.dishes == [] and board.days == []
+    assert board.totals.waste_g == 0 and board.totals.served_g == 0
+    assert board.note == api.MODEL_NOT_PUBLISHED_NOTE
+    published = json.loads((api.FIXTURE_DIR / "dashboard.json").read_text(encoding="utf-8")) | {"source": "flic_model"}
+    (tmp_path / "dashboard_flic_model.json").write_text(json.dumps(published), encoding="utf-8")
+    board = DashboardData.model_validate(client.get("/api/dashboard", params={"source": "flic_model"}).json())
+    assert board.dishes and board.note == published["note"]  # written by evals/publish.py: served as it is
+
+
 def test_dashboard_live_empty(client: TestClient) -> None:
     board = DashboardData.model_validate(client.get("/api/dashboard", params={"source": "live"}).json())
     assert board.source == "live"

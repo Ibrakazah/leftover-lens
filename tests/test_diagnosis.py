@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from app.lens.diagnosis import DiagConfig, build_dashboard, dish_day_stats, histogram, percentile
+from app.lens.diagnosis import WEIGHED_AS_IS, DiagConfig, build_dashboard, dish_day_stats, histogram, percentile
 from app.lens.schemas import Course, DayMenu, Dish, DishDayStats, SamplingPoint, TrayDishObs
 from scripts.sampling_check import conclude
 
@@ -60,7 +60,8 @@ def test_portion_branch_and_recommendation() -> None:
     assert s.diagnosis == "portion"
     assert s.new_portion_g == 125.0  # eaten 126 g, rounded to 5
     assert s.recommendation == (
-        "Cut the portion from 180 g to 125 g: 3 of 4 students ate no more than 125 g. Offer seconds on request."
+        "Cut the portion from 180 g to 125 g: 3 of 4 students ate no more than 125 g. Offer seconds on request. "
+        "The scale also weighs bones, skin and peels, so check a few plates before you cut."
     )
     # Each student ate 126 g: with a 125 g portion they finish it, so the waste drops by 180 - 126 = 54 g, not 55.
     assert s.saving_g_per_day == pytest.approx((180 - 126) * 20)
@@ -207,6 +208,24 @@ def test_bread_texts() -> None:
     pref = stats(bread, [100.0] * 5 + [0.0] * 10)
     assert pref.diagnosis == "preference"
     assert pref.recommendation == "Many rolls come back untouched: serve bread on request."
+
+
+def test_only_a_portion_cut_warns_that_the_scale_weighs_bones_and_skin() -> None:
+    # The scale weighs what comes back, inedible parts included (2024-07-17: one tray left only the bone and
+    # skin of its chicken thigh), so a cut saves less than the grams say. Advice that cuts nothing needs no warning.
+    assert WEIGHED_AS_IS == "The scale also weighs bones, skin and peels, so check a few plates before you cut."
+    cut = stats(make_dish(portion=180.0), [30.0] * 20)
+    assert cut.diagnosis == "portion" and cut.new_portion_g is not None and cut.saving_g_per_day is not None
+    assert cut.recommendation is not None and cut.recommendation.endswith(f"Offer seconds on request. {WEIGHED_AS_IS}")
+    assert cut.recommendation.count(WEIGHED_AS_IS) == 1
+    others = [
+        stats(make_dish(portion=40.0), [0.0] * 4 + [40.0] * 6),  # portion, but no cut and no saving claimed
+        stats(make_dish("bread", 40.0), [30.0] * 12),  # bread portion: no bones in a roll
+        stats(make_dish(), [100.0] * 5 + [0.0] * 10),  # preference
+    ]
+    assert others[0].diagnosis == "portion" and others[0].new_portion_g is None
+    for s in others:
+        assert s.recommendation is not None and WEIGHED_AS_IS not in s.recommendation
 
 
 def test_custom_config() -> None:

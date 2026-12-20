@@ -1,7 +1,7 @@
 """Dish diagnosis: from per-tray leftovers to "portion too big" / "dish not liked" and a saving.
 
 Pure functions, no I/O. Used by the FLIC scale ground truth, the model pipeline and the live dashboard.
-Rules (docs/SPEC.md, "Решение"):
+Rules (docs/SPEC.md, "Solution"):
 - preference: at least `untouched_share` of the trays came back with >= `untouched_pct` % left.
 - portion: otherwise, the mean leftover is >= `mean_left_pct` %.
 - ok: otherwise. Fewer than `min_trays` usable trays -> insufficient_data.
@@ -32,6 +32,10 @@ PORTION_ROUNDING_G = 5.0
 PORTION_PERCENTILE = 75.0
 BOUND_EPS = 1e-9
 """Slack for the inclusive bounds: a float sum can land a hair below an exact 20.00% mean."""
+WEIGHED_AS_IS = "The scale also weighs bones, skin and peels, so check a few plates before you cut."
+"""Last sentence of a portion cut (not bread): the scale cannot tell inedible parts from food, so part of a
+"leftover" may be bone or skin, and the cut saves less than the grams say (2024-07-17: tray 1210 left only the
+bone and skin of its chicken thigh, 32 g). Advice that cuts nothing does not need it."""
 
 
 @dataclass(frozen=True)
@@ -135,7 +139,7 @@ def dish_day_stats(
                 "Offer half rolls, or bread on request."
                 if is_bread
                 else f"Cut the portion from {_grams(dish.portion_g)} g to {_grams(cut_to)} g: "
-                f"3 of 4 students ate no more than {_grams(cut_to)} g. Offer seconds on request."
+                f"3 of 4 students ate no more than {_grams(cut_to)} g. Offer seconds on request. {WEIGHED_AS_IS}"
             )
         else:
             # P75 of eaten is within one rounding step of the portion: at least a quarter of the students

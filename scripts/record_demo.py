@@ -32,6 +32,8 @@ OUT_DIR = ROOT / "docs" / "media" / "clips"
 BASE_URL = os.environ.get("UI_SMOKE_URL", "http://127.0.0.1:8000").rstrip("/")
 DESKTOP: ViewportSize = {"width": 1440, "height": 900}
 PHONE: ViewportSize = {"width": 390, "height": 844}
+DEMO_TRAY = "2024-07-18_1201"
+"""The sample tray scanned on camera (tests/test_samples.py checks that it is a sample)."""
 
 
 def get_json(path: str) -> Any:
@@ -68,10 +70,10 @@ def shot_station(page: Page) -> None:
     page.goto(f"{BASE_URL}/#station")
     page.wait_for_selector("text=Try a sample")
     page.wait_for_timeout(1200)
-    page.locator("button", has_text="2024-07-18_1201").first.click()
-    page.wait_for_selector("text=Tray 2024-07-18_1201")
+    page.locator(f"button.thumb[data-tray='{DEMO_TRAY}']").click()  # the caption says what is on the tray
+    page.wait_for_selector(f"text=Tray {DEMO_TRAY}")
     page.wait_for_timeout(600)
-    page.get_by_text("Tray 2024-07-18_1201").evaluate("e => e.scrollIntoView({block: 'start', behavior: 'smooth'})")
+    page.get_by_text(f"Tray {DEMO_TRAY}").evaluate("e => e.scrollIntoView({block: 'start', behavior: 'smooth'})")
     page.wait_for_timeout(3500)
 
 
@@ -154,16 +156,21 @@ def main() -> int:
     except OSError as exc:
         print(f"no server at {BASE_URL}: {exc}", file=sys.stderr)
         return 2
-    portion, preference = pick_dishes(args.source)
+    source: str = args.source
+    if source != "flic_scale" and not get_json(f"/api/dashboard?source={source}").get("dishes"):
+        # Before evals/publish.py runs, the Model tab is empty on purpose: record the scale's dashboard instead.
+        print(f"no {source} dishes yet (test run not published): recording flic_scale", file=sys.stderr)
+        source = "flic_scale"
+    portion, preference = pick_dishes(source)
     shots: dict[str, tuple[ViewportSize, Callable[[Page], None]]] = {
         "station": (PHONE, shot_station),
-        "dashboard": (DESKTOP, lambda p: shot_dashboard(p, args.source)),
+        "dashboard": (DESKTOP, lambda p: shot_dashboard(p, source)),
         "accuracy": (DESKTOP, shot_accuracy),
     }
     if portion:
-        shots["portion"] = (DESKTOP, lambda p: shot_dish(p, portion, args.source))
+        shots["portion"] = (DESKTOP, lambda p: shot_dish(p, portion, source))
     if preference:
-        shots["preference"] = (DESKTOP, lambda p: shot_dish(p, preference, args.source))
+        shots["preference"] = (DESKTOP, lambda p: shot_dish(p, preference, source))
     if args.only:
         shots = {name: shot for name, shot in shots.items() if name in args.only}
     out_dir.mkdir(parents=True, exist_ok=True)

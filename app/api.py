@@ -1,7 +1,9 @@
 """All /api routes of Leftover Lens: menu, scan, samples, dashboard, accuracy.
 
 Photos are never stored unless KEEP_PHOTOS is set. Static data (FLIC menus, dashboards, accuracy) comes from
-JSON files in app/data; before the real files exist the routes serve the fixtures in app/data/fixtures.
+JSON files in app/data; before the real files exist the routes serve the fixtures in app/data/fixtures. The
+model's dashboard is the exception: its fixture numbers are made up, so it stays empty until the test run is
+published (the accuracy fixture is marked is_placeholder, and the UI shows none of its numbers).
 """
 
 from __future__ import annotations
@@ -9,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -38,6 +41,7 @@ from app.lens.schemas import (
     WasteTotals,
 )
 from app.llm import get_llm
+from app.llm.failures import FailureNotice, explain_failure, failure_notice, next_reset
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +56,10 @@ MAX_BODY_BYTES: Final = 2 * images.MAX_INPUT_BYTES + 256 * 1024
 """Largest /api request body: two photos (paired scan) plus the form fields and multipart overhead."""
 MENU_PRICE_NOTE: Final = "from the menu's cost per portion"
 """Phrase of the live dashboard note when money uses the menu's prices (the UI looks for it)."""
+MODEL_NOT_PUBLISHED_NOTE: Final = (
+    "No model predictions yet: the test run has not been published. The Scale tab shows the weighed data."
+)
+"""Note of the Model tab before evals/publish.py writes app/data/dashboard_flic_model.json."""
 
 router = APIRouter(prefix="/api", tags=["lens"])
 
@@ -227,6 +235,19 @@ async def live_reference() -> Response:
 
 # --- scan -----------------------------------------------------------------------------------
 
+
+class ScanRefused(HTTPException):
+    """An HTTP error whose JSON body also carries a FailureNotice ("failure") for the station's card.
+
+    app.main answers it as {"detail": ..., "failure": {...}}; without that handler it is a plain HTTPException."""
+
+    def __init__(
+        self, status_code: int, detail: str, failure: FailureNotice, headers: dict[str, str] | None = None
+    ) -> None:
+        super().__init__(status_code=status_code, detail=detail, headers=headers)
+        self.failure = failure
+
+
 _scans_today: dict[str, int] = {}
 """Model-backed scans per UTC day in this process (one instance on a serverless host)."""
 
@@ -239,14 +260,27 @@ def _count_model_scan() -> None:
     limit = get_settings().live_scans_per_day
     if limit == 0 or get_llm().mock:
         return
-    today = datetime.now(UTC).date().isoformat()
+    now = datetime.now(UTC)
+    today = now.date().isoformat()
     used = _scans_today.get(today, 0)
     if used >= limit:
-        raise HTTPException(
-            status_code=429, detail=f"daily demo limit of {limit} live scans reached - try a sample tray"
+        wait_s = max(1, math.ceil((next_reset(now) - now).total_seconds()))
+        raise ScanRefused(
+            status_code=429,
+            detail=f"daily demo limit of {limit} live scans reached - try a sample tray",
+            failure=failure_notice("demo_limit", scans_per_day=limit, model=get_settings().llm_model, now=now),
+            headers={"Retry-After": str(wait_s)},
         )
     _scans_today.clear()  # only today's count matters
     _scans_today[today] = used + 1
+
+
+def _explained(result: ScanResult) -> ScanResult:
+    """A fallback scan with its reason in the station's words (meta.failure); other scans unchanged."""
+    if result.meta.source != "fallback":
+        return result
+    notice = explain_failure(result.meta.error, model=result.meta.model)
+    return result.model_copy(update={"meta": result.meta.model_copy(update={"failure": notice})})
 
 
 def _reference_bytes(day: str) -> bytes:
@@ -296,6 +330,7 @@ async def scan(
         raise  # the estimator built an invalid result: a server bug (500), not the client's fault
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    result = _explained(result)
     if day == LIVE:
         await asyncio.to_thread(store.append_scan, result)
         if get_settings().keep_photos:
@@ -331,7 +366,7 @@ def _saved_prediction(tray_id: str) -> ScanResult | None:
 
 
 def _placeholder_sample_scan(sample: SampleTray) -> ScanResult:
-    """Before the real predictions exist: the fixture scan, moved onto the sample's own day and dishes."""
+    """No saved prediction for this tray: the fixture scan, moved onto the sample's own day and dishes."""
     data, _ = _read_json(None, "scan.json")
     template = _validated(ScanResult, data)
     dishes = template.dishes
@@ -354,7 +389,8 @@ def _placeholder_sample_scan(sample: SampleTray) -> ScanResult:
                     evidence="Placeholder: typical leftover for this course, not a real estimate.",
                 )
             )
-    warning = "No saved estimate for this sample tray yet: placeholder values, not a real estimate."
+    # No "yet": the published run keeps only usable answers, so a tray whose call failed never gets one.
+    warning = "No saved estimate for this sample tray: placeholder values, not a real estimate."
     return template.model_copy(
         update={
             "scan_id": f"sample-{sample.tray_id}",
@@ -461,11 +497,11 @@ async def dashboard(source: Annotated[DashboardSource, Query()] = "flic_scale") 
         data, _ = _read_json("dashboard_flic_scale.json", "dashboard.json")
         return _validated(DashboardData, data)
     data, is_fixture = _read_json("dashboard_flic_model.json", "dashboard.json")
-    board = _validated(DashboardData, data)
     if is_fixture:
-        note = "Model predictions are not generated yet: showing the placeholder (scale-based) example."
-        return board.model_copy(update={"source": "flic_model", "note": note})
-    return board
+        # The fixture's numbers are made up: before the test run is published, the Model tab shows no numbers.
+        empty = _empty_dashboard(MODEL_NOT_PUBLISHED_NOTE)
+        return empty.model_copy(update={"source": "flic_model"})
+    return _validated(DashboardData, data)
 
 
 @router.get("/accuracy")
