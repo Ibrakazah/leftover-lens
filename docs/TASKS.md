@@ -2,7 +2,21 @@
 
 Шаги из [PLAN.md](PLAN.md), разложенные по людям и сессиям. Время везде по Астане.
 
-**Язык.** Всё, что видят судьи, — по-английски: UI, README, Devpost, видео, сообщения коммитов. Документы для нас (PLAN, TASKS, журналы) — по-русски.
+**Язык.** Всё, что видят судьи, — по-английски: UI, README, `docs/DEVPOST.md`, `docs/DEPLOY.md`, `docs/SPEC.md`, `docs/VIDEO.md`, комментарии в коде, видео, сообщения коммитов. Документы для нас (PLAN, TASKS, журналы) — по-русски. Пиши просто: короткие фразы, конкретные слова, без маркетинга.
+
+> **Что изменилось 20.12** (подробно — решение вверху [PLAN.md](PLAN.md)):
+> - **02:00: OpenRouter не пополняем.** Только бесплатная `nvidia/nemotron-3.5-super-vl:free`: 50 запросов в день на аккаунт (сброс в 05:00 по Астане), 20 в минуту, бывает недоступна. Турнира нет (`evals/tournament.py` — для тех, у кого есть кредиты).
+> - **Test — два полных дня:** 17.07 (20 подносов) и 18.07 (22), режим `reference`, перед ними `dev3.json`. `paired` не запускаем. Цифр модели пока нет — нигде их не выдумываем.
+> - **Промпт v3** (v2 из 7208195 плюс 4 правки ревью): проценты по весу, кости и кожура считаются; написан по статье и фото dev-дней.
+> - **Деплой** — 02:12, https://leftover-lens.vercel.app, пока без ключа (mock). Живые сканы — не больше `LIVE_SCANS_PER_DAY=40` в день на инстанс; без ключа или ответа станция говорит, почему.
+> - **SPEC теперь на английском:** разделы «Решение» → "Solution", «Демо-сценарий» → "Demo script". Промпты сабагентов ниже — история; C2 и C4 устарели.
+
+> **Чек-лист после ревью доков (20.12, 18:05)** — то, что текстом не чинится:
+> - **Промпт решён:** правки закоммичены как v3 (см. [PLAN.md](PLAN.md)). Теперь `app/lens/prompts.py` не трогать, пока не готов общий прогон двух дней из кэша.
+> - **Коммит и пуш приложения вместе с доками, README не раньше приложения.** Прод сейчас на старом HEAD: старые сэмплы (15–26.07), нет баннера «нет ключа», на странице точности — цифры-заглушки и турнир. В коммит войти должны и неотслеживаемые файлы: `app/llm/failures.py`, 12 JPEG `app/static/samples/2024-07-17_*` и `2024-07-18_*`, `tests/test_failures.py`, `tests/test_samples.py`, удаление старых сэмплов. После деплоя проверить без сканов: `/#accuracy` — «No model results yet: the evaluation has not been published.»; `/api/samples` — только 17 и 18.07; `/#station` — «This demo has no AI key, so a live scan shows typical values, not an estimate.» со ссылкой «Run it with your own key».
+> - **Репо публичное** до отправки (сейчас PRIVATE: ссылки из Devpost и ссылка «Run it with your own key» в приложении дают 404). Потом открыть https://github.com/Ibrakazah/leftover-lens#run-it-with-your-own-key без входа: должен открыться этот заголовок README.
+> - **После прогона, в том же коммите, что публикует цифры:** SPEC.md — сводка вверху ("No model numbers yet"), AI part ("no call has succeeded yet"), строки рубрики "model numbers pending"; README.md — строка модели в Results, пункт "The model row is pending", пункт 4 в "How it works", статус в "Case → solution"; DEVPOST.md — строка 3, станция ("once the test run is done"), страница точности ("Until the test run is done…"); VIDEO.md — [N] и [M] из отчёта двухдневного прогона. На странице Devpost — те же места.
+> - **Вне зоны доков (предложения ревьюеров, решает основная сессия):** Makefile — сообщение «Нужен Python 3.12+» сделать английским; `app/config.py` — по умолчанию `openai_compat` и бесплатная модель, чтобы экспортированный `ANTHROPIC_API_KEY` не включал живые вызовы Claude. В README уже есть обходы для обоих случаев.
 
 ## Кто что делает
 | Исполнитель | Модель | Шаги | Когда |
@@ -23,8 +37,8 @@
 ## Ты
 ### Сегодня, до сна (≈15 минут)
 1. Прочитать PLAN.md и ответить «утверждаю» или прислать правки.
-2. Пополнить OpenRouter: openrouter.ai → Credits → Add credits. Рекомендую $20, минимум $10. Платишь сам; данные карты мне не присылай.
-3. Желательно: openrouter.ai → Keys → у текущего ключа поставить лимит, например $20. Это страховка от перерасхода.
+2. ~~Пополнить OpenRouter~~ — **не делаем** (решение 20.12, 02:00).
+3. ~~Лимит на ключ~~ — **не нужен:** при балансе $0 ключ ходит только к бесплатным моделям и потратить деньги не может.
 4. Подтвердить (можно одним сообщением):
    - приватный GitHub-репо `leftover-lens` на активном аккаунте gh `Ibrakazah` — публичным сделаем перед отправкой с твоего ОК;
    - ночной потолок трат `SPEND_CAP_USD` — предлагаю $15;
@@ -35,11 +49,10 @@
 - **09:00** — прочитать короткую сводку ночи.
 - **10:00–12:00 — свои тарелки** по протоколу ниже.
 - **14:00 (КТ-1) и 22:00 (КТ-2)** — по 10 минут: посмотреть экраны и цифры.
-- **~15:00 — деплой**, если КТ-1 прошла:
-  - твой ОК на проект в Vercel;
-  - отдельный ключ OpenRouter с лимитом $3 для публичного демо. Его создаёшь ты;
-  - этот ключ — в Vercel → Settings → Environment Variables как `OPENAI_COMPAT_API_KEY`. Можешь положить сам или разрешить мне через CLI: возьму ключ из файла, на экран он не попадёт.
-- **19:00–20:00 — съёмка на телефон для видео:** станция в телефоне, поднос, карточка результата.
+- **Деплой — сделан в 02:12** (твой ОК в 02:05). Осталось положить ключ в Vercel — **только после прогонов дня**: квота 50 запросов в день общая на аккаунт, живые сканы демо её тоже тратят.
+  - Ключ — с балансом $0, так что денег он не потратит. Ключ того же аккаунта делит квоту с прогонами; отдельный аккаунт OpenRouter дал бы демо свои 50 в день.
+  - Команда (ключ берётся из `.env` и на экран не попадает): `grep '^OPENAI_COMPAT_API_KEY=' .env | cut -d= -f2- | tr -d '\r\n' | vercel env add OPENAI_COMPAT_API_KEY --environment production --sensitive`, затем `vercel redeploy leftover-lens.vercel.app` или пуш в `main`. Подробно — `docs/DEPLOY.md`.
+- **19:00–20:00 — съёмка на телефон для видео:** станция в телефоне, поднос, карточка результата. Список кадров — `docs/VIDEO.md`, раздел "What you film". Живые сканы с ключом тратят квоту — снимай их после прогонов и не больше нескольких.
 
 ### Ночь на 21.12
 - **22:00–00:30 — видео:**
@@ -47,7 +60,7 @@
   - монтаж: экранные клипы готовит Claude;
   - загрузка на YouTube (публично или по ссылке).
 - **00:30:** ОК сделать репо публичным.
-- **00:30–01:00:** заполнить Devpost по `docs/DEVPOST.md` и отправить. Потом спать. Утро до 10:00 — запас на правки.
+- **00:30–01:00:** заполнить Devpost по `docs/DEVPOST.md` и отправить. Текст, уже вставленный на Devpost, поправить по списку в конце файла (раздел "Changed since the pasted version": старое → новое). Потом спать. Утро до 10:00 — запас на правки.
 
 ### Протокол своих тарелок
 Протокол из SPEC, плюс эталонный поднос для режима `reference`.
@@ -88,7 +101,7 @@
    - сумма в `spend.jsonl` дошла до `SPEND_CAP_USD`;
    - один и тот же шаг провалился три раза подряд;
    - нужен твой ОК: публикация, деплой, траты сверх потолка.
-5. **Без пополнения:** B2 только на `nvidia/nemotron-3.5-super-vl:free`, не больше 45 вызовов; B3–B6 ждут утра.
+5. **Без пополнения:** B2 только на `nvidia/nemotron-3.5-super-vl:free`, не больше 45 вызовов; B3–B6 ждут утра. **Так и вышло:** модель всю ночь лежала (503), B3 отменён, B6 — после сброса квоты в 05:00 (dev3 → 17.07 → 18.07 → `test_2days.json` из кэша → `evals/publish.py`).
 
 **20.12:**
 - C1 — как только будут твои фото;
@@ -108,7 +121,7 @@
 
 ### A4 — `diag`: диагноз блюд и проверка выборки
 ```text
-Ты работаешь в репозитории leftover-lens (FastAPI, Python 3.12). Проект Leftover Lens по фото подносов оценивает остатки еды по каждому блюду и ставит столовой диагноз. Прочитай docs/SPEC.md (раздел «Решение»), docs/PLAN.md (разделы 0–2), app/lens/schemas.py и app/lens/flic.py.
+Ты работаешь в репозитории leftover-lens (FastAPI, Python 3.12). Проект Leftover Lens по фото подносов оценивает остатки еды по каждому блюду и ставит столовой диагноз. Прочитай docs/SPEC.md (раздел "Solution"), docs/PLAN.md (разделы 0–2), app/lens/schemas.py и app/lens/flic.py.
 
 Задача — шаг A4: чистые функции диагноза, отчёт по весам FLIC и проверка, сколько подносов нужно снимать.
 Зона (правишь только эти файлы): app/lens/diagnosis.py, tests/test_diagnosis.py, scripts/gt_diagnosis.py, scripts/sampling_check.py, docs/GT_DIAGNOSIS.md, docs/SAMPLING.md, app/data/dashboard_flic_scale.json, app/data/sampling.json.
@@ -124,7 +137,7 @@
      portion:
        eaten_g = portion_g * (1 - min(percent_left, 100) / 100);
        new_portion_g = 75-й перцентиль eaten_g (линейная интерполяция, как numpy.percentile по умолчанию, но без numpy), округлённый до 5 г;
-       saving_g_per_day = (portion_g - new_portion_g) * n_present;
+       saving_g_per_day = (portion_g - new_portion_g) * n_present;  (устарело, 3eda1d2: теперь избежанные отходы — сумма по подносам min(portion_g − new_portion_g, portion_g − eaten_g))
        recommendation по-английски, например: "Cut the portion from 180 g to 140 g: 3 of 4 students ate no more than 140 g. Offer seconds on request."
      preference:
        saving_g_per_day = untouched_share * portion_g * n_present;
@@ -162,7 +175,7 @@
 
 ### A5 — `ui`: API и UI-скелет
 ```text
-Ты работаешь в репозитории leftover-lens (FastAPI, Python 3.12, шаблон ai-service). Прочитай docs/SPEC.md (разделы «Решение» и «Демо-сценарий»), docs/PLAN.md (раздел 1: контракты, API, состояние и приватность), app/lens/schemas.py, app/lens/estimator.py (сигнатура estimate_tray), app/data/fixtures/*.json и app/main.py.
+Ты работаешь в репозитории leftover-lens (FastAPI, Python 3.12, шаблон ai-service). Прочитай docs/SPEC.md (разделы "Solution" и "Demo script"), docs/PLAN.md (раздел 1: контракты, API, состояние и приватность), app/lens/schemas.py, app/lens/estimator.py (сигнатура estimate_tray), app/data/fixtures/*.json и app/main.py.
 
 Задача — шаг A5: все роуты /api/* и UI-скелет из пяти экранов. Пока настоящих данных нет, роуты отдают фикстуры.
 Зона: app/api.py, app/lens/store.py, app/main.py (только подключить роутер и статику), app/static/**, scripts/ui_smoke.py, tests/test_api_lens.py.
@@ -199,7 +212,7 @@
 ```text
 Продолжение A5, зона та же: app/static/**, app/api.py, scripts/ui_smoke.py, tests/test_api_lens.py.
 Теперь в app/data есть flic_predictions.json, accuracy.json, tournament.json, dashboard_flic_scale.json и sampling.json, а в app/static/samples — 8 подносов.
-Прочитай docs/SPEC.md (разделы «Решение» и «Демо-сценарий»), docs/VIDEO.md (если уже есть) и docs/PLAN.md (разделы 1–2). Если доступны скиллы frontend-design и dataviz, прочитай их перед вёрсткой и графиками.
+Прочитай docs/SPEC.md (разделы "Solution" и "Demo script"), docs/VIDEO.md (если уже есть) и docs/PLAN.md (разделы 1–2). Если доступны скиллы frontend-design и dataviz, прочитай их перед вёрсткой и графиками.
 Весь текст интерфейса по-английски.
 
 1. Menu.
@@ -241,6 +254,7 @@
 ```
 
 ### C4 — `docs`: README, Devpost, сценарий видео
+**Устарело 20.12:** турнира, цены подноса и цифр модели нет; метки `<!--n:...-->` не нужны. Тексты переписаны 20.12 в 04:30 под бесплатную модель: README, `docs/DEVPOST.md` (в конце — список правок к тексту, уже вставленному на Devpost), `docs/DEPLOY.md`, `docs/SPEC.md`, `docs/VIDEO.md`.
 ```text
 Ты пишешь тексты для судей хакатона Arbiter Hacks V1, трек Theme «Rethinking Waste». Рубрика: Impact 35, Technical execution 25, Feasibility 20, Presentation 20; есть приз Best ML Usage.
 Пиши по-английски, коротко, без маркетинговой воды. Каждое число бери из файлов.
@@ -261,7 +275,7 @@
      - Dataset & license — FLIC, CC BY 4.0, атрибуция;
      - Built with.
 2. docs/DEVPOST.md. Поля формы Devpost: Inspiration, What it does, How we built it, Challenges we ran into, Accomplishments, What we learned, What's next. Абзац для Theme Track — из SPEC, с реальными цифрами, не длиннее 150 слов. Built with.
-3. docs/VIDEO.md. Сценарий 2:30 по таблице «Демо-сценарий» из SPEC: таймкоды, текст озвучки (≈330 слов), титры на экране. Список кадров: что пишет Playwright (экраны) и что человек снимает на телефон (поднос, станция).
+3. docs/VIDEO.md. Сценарий 2:30 по таблице "Demo script" из SPEC: таймкоды, текст озвучки (≈330 слов), титры на экране. Список кадров: что пишет Playwright (экраны) и что человек снимает на телефон (поднос, станция).
 4. Каждое число из accuracy.json в README и DEVPOST оберни меткой: <!--n:path.in.json-->12.3<!--/n-->. По этим меткам основная сессия вручную сверит числа на шаге C5.
 5. Пиши «401 weighed trays, 379 estimated by the model (one tray a day is the reference photo)» — так же, как в UI.
 
