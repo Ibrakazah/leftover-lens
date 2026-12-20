@@ -31,7 +31,8 @@ MAX_TOKENS: Final = 4000
 """Output cap including reasoning tokens (effort "low")."""
 MAX_PERCENT: Final = 150.0
 REVIEW_CONFIDENCE: Final = 0.5
-"""Dishes with a lower confidence are flagged needs_review."""
+"""Dishes with a lower confidence are flagged needs_review. SYSTEM_PROMPT and DishEstimate.confidence state the
+same number to the model (tests/test_estimator.py checks it)."""
 MAX_EVIDENCE_CHARS: Final = 120
 MAX_UNKNOWN_ITEMS: Final = 10
 MAX_UNKNOWN_CHARS: Final = 60
@@ -149,8 +150,9 @@ def postprocess(answer: TrayEstimate, meta: CallMeta, menu: DayMenu, mode: Mode)
     - A dish without an answer gets its course prior, present=True and needs_review, with a warning.
     - percent_left is clamped to [0, MAX_PERCENT], confidence to [0, 1]; present=False means 0 % and 0 g.
     - grams_left = percent / 100 * portion_g, rounded to 0.1 g.
-    - needs_review: confidence < REVIEW_CONFIDENCE, a blurry or no-tray photo, or an offline answer (mock/fallback).
-      An "occluded" photo only warns: a covered dish is flagged through its own low confidence.
+    - needs_review: confidence < REVIEW_CONFIDENCE, any image_quality but "ok", or an offline answer (mock/fallback).
+      The prompt keeps "blurry" and "occluded" for photos where amounts cannot be judged or most of the food is
+      hidden; on such a photo a dish the model cannot see may come back as not served, so every dish is checked.
     """
     warnings: list[str] = []
     if meta.source == "mock":
@@ -171,7 +173,7 @@ def postprocess(answer: TrayEstimate, meta: CallMeta, menu: DayMenu, mode: Mode)
         else:
             matched[dish.dish_id] = item
 
-    always_review = meta.source in ("mock", "fallback") or answer.image_quality in ("blurry", "no_tray")
+    always_review = meta.source in ("mock", "fallback") or answer.image_quality != "ok"
     dishes: list[DishResult] = []
     for dish in menu.dishes:
         estimate = matched.get(dish.dish_id)

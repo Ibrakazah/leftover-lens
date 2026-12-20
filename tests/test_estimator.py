@@ -11,7 +11,7 @@ import json
 import math
 from collections.abc import Coroutine
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from PIL import Image
@@ -155,8 +155,7 @@ def test_ambiguous_course_word_matches_nothing() -> None:
         (0.5, "ok", "cache", False),
         (0.49, "ok", "llm", True),
         (0.9, "blurry", "llm", True),
-        (0.9, "occluded", "llm", False),
-        (0.3, "occluded", "llm", True),
+        (0.9, "occluded", "llm", True),
         (0.9, "no_tray", "llm", True),
         (0.9, "ok", "mock", True),
         (0.9, "ok", "fallback", True),
@@ -169,6 +168,27 @@ def test_needs_review_rules(confidence: float, quality: ImageQuality, source: So
     assert result.image_quality == quality
     if quality != "ok":
         assert any("Image quality" in w for w in result.warnings)
+
+
+def test_dish_judged_absent_on_an_occluded_photo_is_flagged() -> None:
+    """Most of the food is hidden: a dish the model cannot see comes back as not served, and a person checks it."""
+    items = [est(d.dish_id, 0, present=d.course != "side") for d in MENU.dishes]
+    side = by_course(postprocess(answer(*items, quality="occluded"), meta(), MENU, "reference"))["side"]
+    assert (side.present, side.grams_left, side.needs_review) == (False, 0.0, True)
+
+
+def test_a_bigger_serving_is_not_cut_to_100_percent() -> None:
+    """The prompt asks for more than 100 % when this tray got more than a standard portion (reference mode)."""
+    first = by_course(postprocess(full_answer(first=est(f"{DAY}:first", 130)), meta(), MENU, "reference"))["first"]
+    assert (first.percent_left, first.grams_left) == (130.0, 260.0)
+
+
+def test_prompt_states_what_postprocess_checks() -> None:
+    """Every image_quality value is defined, and the model is told the confidence that sends a dish to review."""
+    assert all(f'"{quality}"' in SYSTEM_PROMPT for quality in get_args(ImageQuality))
+    threshold = f"Below {estimator.REVIEW_CONFIDENCE:g}"
+    assert f"{threshold} means a person must check" in SYSTEM_PROMPT
+    assert threshold in (DishEstimate.model_fields["confidence"].description or "")
 
 
 def test_text_fields_are_capped() -> None:

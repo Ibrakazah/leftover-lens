@@ -85,7 +85,9 @@ class DishEstimate(BaseModel):
         description="Food left by weight. reference: % of the standard portion shown in Image 1 (can exceed "
         "100). paired: % of what this tray was served (100 = untouched). 0 = nothing left; 0 when present is false."
     )
-    confidence: float = Field(description="0 to 1.")
+    confidence: float = Field(
+        description="0 to 1, how sure you are about present and percent_left. Below 0.5 = a person must check."
+    )
 
 
 class TrayEstimate(BaseModel):
